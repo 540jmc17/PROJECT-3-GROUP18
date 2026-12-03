@@ -30,6 +30,13 @@
  * Checkout revision (Requirements 11/12): Codex updated the two form selectors
  * and added the checkout card width and divider rules.
  * Reviewed by: Pranav Reddy (checkout revision).
+ *
+ * Revisions: December 2, 2026: Nathanael Getahun and Zema Samuel added the
+ * Requirement 22/24/28 styles. December 3, 2026: scrolling table wrapper,
+ * drafted by Claude (Anthropic) for Zema Samuel.
+ * Preconditions: Loaded by base.html.
+ * Postconditions: Presentation only; no data is read or changed.
+ * Errors: None. Browsers ignore declarations they do not support.
  */
 
 
@@ -416,8 +423,9 @@ h3 { font-size: 1.12rem; letter-spacing: -.015em; }
 .status-unavailable { color: #8a1f2d; background: #fdecee; }
 
 /* Req 22/24/28 styles: damage reports, staff dashboard totals, loan extension.
-   Authors: Nathanael Getahun and Zema Samuel, drafted with Claude (Anthropic). Dec 2, 2026.
-   Awaiting review by Nathanael Getahun and Zema Samuel. */
+   Authors: Nathanael Getahun and Zema Samuel, drafted with Claude (Anthropic). Dec 2, 2026. */
+/* Wide tables scroll inside their own box instead of widening the page. */
+.table-scroll { overflow-x: auto; }
 .section-subtitle { margin: 40px 0 12px; font-size: 1.4rem; }
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; margin-bottom: 18px; }
 .stat-card { display: flex; flex-direction: column; gap: 6px; padding: 22px; border: 1px solid var(--border); border-radius: 16px; background: var(--white); }

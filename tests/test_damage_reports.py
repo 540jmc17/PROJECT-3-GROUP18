@@ -6,7 +6,8 @@
 # Programmer: Nathanael Getahun and Zema Samuel, with code-drafting
 #             assistance from Claude (Anthropic).
 # Dates: December 2, 2026
-# Revisions: None
+# Revisions: December 3, 2026: added the line-break length test, drafted by Claude
+#              (Anthropic) for Zema Samuel.
 # Preconditions: conftest.py seeds Student A (id 1), Student B (id 2), staff
 #                (id 3), and equipment KU-001 (id 1) and KU-002 (id 2).
 # Postconditions: Each test runs against its own temporary database.
@@ -14,6 +15,7 @@
 
 import pytest
 
+from campusgear.business_logic.maintenance_damage_management import submit_damage_report
 from campusgear.db import get_record, transaction
 from conftest import STAFF, STUDENT_A, STUDENT_B, get_token, login, logout
 
@@ -172,3 +174,19 @@ def test_management_is_staff_only(client, seeded_app):
     # Staff do not submit reports through the student page.
     assert client.get(STUDENT_PAGE).status_code == 403
     assert report_rows(seeded_app.config["DATABASE"]) == before
+
+
+def test_line_breaks_count_once_against_the_length_limit(seeded_app):
+    """A browser sends CR LF for each line break but counts it as one character."""
+    database = seeded_app.config["DATABASE"]
+    with transaction(database) as connection:
+        student = connection.execute(
+            "SELECT id FROM users WHERE role = 'student' ORDER BY id LIMIT 1").fetchone()
+        item = connection.execute("SELECT id FROM equipment ORDER BY id LIMIT 1").fetchone()
+    text = "\r\n".join(["x" * 99] * 10)  # 999 characters as the browser counts them
+    with seeded_app.app_context():
+        submit_damage_report(student["id"], {"equipment_id": str(item["id"]),
+                                             "description": text})
+    with transaction(database) as connection:
+        saved = connection.execute("SELECT description FROM damage_reports").fetchone()
+    assert len(saved["description"]) == 999

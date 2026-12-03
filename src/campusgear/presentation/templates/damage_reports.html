@@ -20,8 +20,6 @@ Creation Date:
     December 2, 2026.
 Revisions:
     None.
-Review Status:
-    Awaiting review by Nathanael Getahun and Zema Samuel.
 External Sources / AI Attribution:
     Drafted with Claude (Anthropic). Uses HTML, Jinja2, and Flask url_for().
 Code Origin:
@@ -72,6 +70,7 @@ Errors:
     <h2 class="section-subtitle">My damage reports</h2>
     {# The route passes only reports submitted by the signed-in student. #}
     {% if reports %}
+      <div class="table-scroll">
       <table class="data-table">
         <thead>
           <tr>
@@ -92,6 +91,7 @@ Errors:
           {% endfor %}
         </tbody>
       </table>
+      </div>
     {% else %}
       <p>You have not submitted any damage reports.</p>
     {% endif %}

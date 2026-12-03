@@ -188,7 +188,8 @@ From the project root, run the project's automated tests:
 python -m pytest
 ```
 
-The suite covers the database, equipment registration and catalog, navigation, login and privacy, and staff checkout. Tests use temporary databases separate from `instance/campusgear.sqlite3`.
+The suite covers the database, equipment registration and catalog, navigation, login and privacy, reservations,
+staff checkout and returns, active loans and borrowing history, damage reports, the dashboard, and loan extensions. Tests use temporary databases separate from `instance/campusgear.sqlite3`.
 
 To verify staff checkout independently, run the checkout test file.
 

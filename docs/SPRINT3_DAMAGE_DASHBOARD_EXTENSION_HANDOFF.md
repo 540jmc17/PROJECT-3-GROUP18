@@ -33,6 +33,14 @@ Overdue loans are `checked_out`, not returned, and `due_date` before today's cam
 
 **Extensions (28).** Staff pick an active loan and a later date. The extension is rejected, and the due date is left unchanged, when any outstanding reservation for the same item overlaps `checkout_date` to the new date (same overlap rule as `check_availability()`, so ending on the reservation's pickup day is allowed). Returned loans and past dates are rejected. The check and update run in one `BEGIN IMMEDIATE` transaction, so a new reservation cannot slip in between.
 
+## December 3 fixes
+
+Drafted by Claude (Anthropic) for Zema Samuel:
+
+- An extension now also moves the linked reservation's return date later, so reservation lists match the loan.
+- Damage descriptions and staff notes count each line break once against the 1000-character limit.
+- Wide tables on the Req 22 and 28 pages scroll inside the page on narrow screens.
+
 ## Notes for other Sprint 3 pairs
 
 - **Req 17 / 19 (repair status, repair tickets):** if you add a new equipment status such as `repair`, the dashboard already counts it under "Under repair or maintenance" and never as available. If repair tickets should link to a damage report, add a nullable `damage_report_id` column on your table rather than changing `damage_reports`.
@@ -42,4 +50,4 @@ Overdue loans are `checked_out`, not returned, and `due_date` before today's cam
 
 ## Tests
 
-`tests/test_damage_reports.py`, `tests/test_dashboard.py`, `tests/test_loan_extensions.py` (40 tests). Full suite: 234 passed.
+`tests/test_damage_reports.py`, `tests/test_dashboard.py`, `tests/test_loan_extensions.py` (42 tests). Full suite: 236 passed.

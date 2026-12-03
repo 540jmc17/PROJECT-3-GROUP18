@@ -26,7 +26,6 @@ Revisions:
     assistance; standardized comments and docstrings with OpenAI Codex.
 Review Status:
     Zema Samuel reviewed his original branch implementation.
-    The integrated version and revised documentation await team review.
 Documentation Attribution:
     Original documentation: Jake Crawford, John Pannell, and Zema Samuel.
     Combined prologue and revised comments/docstrings: OpenAI Codex-assisted.

@@ -32,9 +32,10 @@ Revisions:
     December 2, 2026: Nathanael Getahun and Zema Samuel added Requirement 28
     (extension_options and extend_loan) with substantial code-drafting
     assistance from Claude (Anthropic).
+    December 3, 2026: an extension now also moves the linked reservation's
+    return date (Requirement 28), drafted by Claude (Anthropic) for Zema Samuel.
 Review Status:
     Pranav Reddy reviewed the original staff implementation.
-    The integrated version and revised documentation await team review.
 Documentation Attribution:
     Original documentation: Pranav Reddy, Jake Crawford, and John Pannell.
 External Sources / AI Attribution:
@@ -55,7 +56,8 @@ Postconditions:
     updates item condition/availability, and completes a linked reservation
     when its status is 'checked_out'. An extension saves only a later due
     date on an active loan whose extended period overlaps no outstanding
-    reservation for the same item. Related writes commit or roll back
+    reservation for the same item, and moves the linked reservation's return
+    date later to match. Related writes commit or roll back
     together. Active-loan and borrowing-history retrieval read records
     without modifying them.
 Errors:
@@ -425,7 +427,7 @@ def extend_loan(form, *, today=None):
         # between the conflict check and the update.
         connection.execute("BEGIN IMMEDIATE")
         loan = connection.execute("""
-            SELECT l.id, l.equipment_id, l.checkout_date, l.due_date, l.status,
+            SELECT l.id, l.equipment_id, l.reservation_id, l.checkout_date, l.due_date, l.status,
                    l.actual_return_date, u.name AS student_name,
                    e.name AS equipment_name, e.asset_id
             FROM loans AS l
@@ -468,6 +470,13 @@ def extend_loan(form, *, today=None):
             UPDATE loans SET due_date = ?
             WHERE id = ? AND status = 'checked_out' AND actual_return_date IS NULL
         """, (new_due_date, loan["id"]))
+        # Keep the linked reservation in step so reservation lists do not show
+        # the old return date. The date only ever moves later, which also keeps
+        # return_date after pickup_date. NULL (a walk-in loan) matches no row.
+        connection.execute("""
+            UPDATE reservations SET return_date = ?
+            WHERE id = ? AND status = 'checked_out' AND return_date < ?
+        """, (new_due_date, loan["reservation_id"], new_due_date))
 
     return {"equipment_name": loan["equipment_name"], "asset_id": loan["asset_id"],
             "student_name": loan["student_name"], "old_due_date": loan["due_date"],

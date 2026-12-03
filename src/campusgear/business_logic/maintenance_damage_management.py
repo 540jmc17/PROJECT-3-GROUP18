@@ -23,9 +23,8 @@ Implementation Authors:
 Creation Date:
     December 2, 2026.
 Revisions:
-    None.
-Review Status:
-    Awaiting review by Nathanael Getahun and Zema Samuel.
+    December 3, 2026: line breaks are normalized before the length checks,
+    drafted by Claude (Anthropic) for Zema Samuel.
 Documentation Attribution:
     Nathanael Getahun and Zema Samuel, with assistance from Claude (Anthropic).
 External Sources / AI Attribution:
@@ -106,6 +105,15 @@ def _with_campus_dates(rows):
     return reports
 
 
+def _form_text(form, field):
+    """Return a trimmed text field with browser line endings normalized.
+
+    Browsers submit each line break as two characters (CR LF) but count it as
+    one against a textarea's maxlength, so normalize before checking length.
+    """
+    return form.get(field, "").replace("\r\n", "\n").strip()
+
+
 # ---------------------------------------------------------------------------
 # Requirement 22: Student damage reports
 # ---------------------------------------------------------------------------
@@ -137,7 +145,7 @@ def submit_damage_report(student_id, form):
         DamageReportError: If the item is missing or unknown, the description
             is empty or too long, or the account is not a student.
     """
-    description = form.get("description", "").strip()
+    description = _form_text(form, "description")
     if not description:
         raise DamageReportError("Describe the damage or issue with the equipment.")
     if len(description) > MAX_DESCRIPTION_LENGTH:
@@ -237,7 +245,7 @@ def update_damage_report(staff_id, report_id, form):
     status = form.get("status", "")
     if status not in REPORT_STATUSES:
         raise DamageReportError("Select a valid report status.")
-    notes = form.get("staff_notes", "").strip()
+    notes = _form_text(form, "staff_notes")
     if len(notes) > MAX_NOTES_LENGTH:
         raise DamageReportError(f"Keep staff notes under {MAX_NOTES_LENGTH} characters.")
 

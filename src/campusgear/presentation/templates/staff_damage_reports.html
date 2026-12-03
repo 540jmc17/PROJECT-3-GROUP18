@@ -17,8 +17,6 @@ Creation Date:
     December 2, 2026.
 Revisions:
     None.
-Review Status:
-    Awaiting review by Nathanael Getahun and Zema Samuel.
 External Sources / AI Attribution:
     Drafted with Claude (Anthropic). Uses HTML, Jinja2, and Flask url_for().
 Code Origin:
@@ -49,6 +47,7 @@ Errors:
     {% endwith %}
 
     {% if reports %}
+      <div class="table-scroll">
       <table class="data-table">
         <thead>
           <tr>
@@ -95,6 +94,7 @@ Errors:
           {% endfor %}
         </tbody>
       </table>
+      </div>
     {% else %}
       <div class="empty-state" role="status">
         <span class="empty-icon" aria-hidden="true">CG</span>

@@ -14,6 +14,11 @@ External Sources / Attribution: OpenAI Codex drafted the reusable Python
 connection and SQL helper code for team review and integration.
 Uses standard Python and SQLite APIs.
 Code Origin: Newly written for EECS 581 Project 3, Requirement 1.
+Revisions: December 2, 2026: Nathanael Getahun and Zema Samuel added the
+damage_reports fields (Requirement 22), with Claude (Anthropic) assistance.
+Preconditions: The database path is writable and schema.sql sits beside this file.
+Postconditions: Each transaction commits or rolls back, then closes.
+Errors: Unknown tables or fields raise ValueError; sqlite3 errors propagate.
 
 """
 

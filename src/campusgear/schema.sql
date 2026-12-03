@@ -18,6 +18,11 @@
  *   damage_reports table for Requirement 22, with code-drafting assistance
  *   from Claude (Anthropic). Existing tables are unchanged.
  *
+ * Preconditions: Run by db.initialize() on a SQLite connection.
+ * Postconditions: All five tables exist; existing tables and rows are kept.
+ * Errors: SQLite raises an error if a statement fails; later writes that break
+ *   a constraint raise sqlite3.IntegrityError.
+ *
  */
 
 -- IF NOT EXISTS makes initialization safe to repeat; it does not alter old tables.

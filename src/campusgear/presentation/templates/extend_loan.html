@@ -20,8 +20,6 @@ Creation Date:
     December 2, 2026.
 Revisions:
     None.
-Review Status:
-    Awaiting review by Nathanael Getahun and Zema Samuel.
 External Sources / AI Attribution:
     Drafted with Claude (Anthropic). Uses HTML, Jinja2, and Flask url_for().
 Code Origin:
@@ -71,6 +69,7 @@ Errors:
 
     <h2 class="section-subtitle">Active loans</h2>
     {% if loans %}
+      <div class="table-scroll">
       <table class="data-table">
         <thead>
           <tr>
@@ -93,6 +92,7 @@ Errors:
           {% endfor %}
         </tbody>
       </table>
+      </div>
     {% else %}
       <p>No equipment is checked out right now.</p>
     {% endif %}

@@ -7,7 +7,8 @@
 # Programmer: Nathanael Getahun and Zema Samuel, with code-drafting
 #             assistance from Claude (Anthropic).
 # Dates: December 2, 2026
-# Revisions: None
+# Revisions: December 3, 2026: added the linked reservation date test, drafted by Claude
+#              (Anthropic) for Zema Samuel.
 # Preconditions: conftest.py seeds loan 1 (Student A, KU-001) and loan 2
 #                (Student B, KU-002), both checked out 2026-11-03 and due
 #                2026-11-10.
@@ -198,3 +199,23 @@ def test_competing_reservation_and_extension_do_not_both_win(seeded_app):
         results = list(executor.map(attempt, ["extend", "reserve"]))
     # Exactly one succeeds: either the extension or the overlapping reservation.
     assert sorted(results) == [False, True]
+
+
+def test_extension_updates_the_linked_reservation_return_date(seeded_app):
+    """Reservation lists must not keep showing the old date after an extension."""
+    database = seeded_app.config["DATABASE"]
+    with transaction(database) as connection:
+        item = insert_record(connection, "equipment", asset_id="KU-200", name="Tripod",
+                             category="Photography", description="Tripod.",
+                             status="checked_out")
+        reservation = insert_record(connection, "reservations", user_id=1,
+                                    equipment_id=item, pickup_date="2026-11-03",
+                                    return_date="2026-11-10", status="checked_out")
+        loan = insert_record(connection, "loans", user_id=1, equipment_id=item,
+                             reservation_id=reservation, checkout_date="2026-11-03",
+                             due_date="2026-11-10")
+    with seeded_app.app_context():
+        extend_loan({"loan_id": str(loan), "new_due_date": "2026-11-20"}, today=TODAY)
+    with transaction(database) as connection:
+        saved = get_record(connection, "reservations", reservation)
+    assert saved["return_date"] == "2026-11-20"
