@@ -5,7 +5,7 @@ Description:
     landing page (Requirement 7), private records page (Requirement 6), active
     loans page (Requirement 16), borrowing history page (Requirement 26), and
     reservation forms, list, and cancellation action (Requirements 8, 9, 10,
-    15, and 25).
+    15, and 25), and the damage-report form and list (Requirement 22).
 
     Both reservation entry points are preserved: a form for one catalog item
     and a form with an equipment selector. All reservation writes use the
@@ -25,6 +25,8 @@ Implementation Authors:
     and reservation confirmation workflow.
     Karim Lakhani and Ahmed Gharib: borrowing history page (Requirement 26),
     with Claude (Anthropic) code-drafting assistance.
+    Nathanael Getahun and Zema Samuel: damage-report page (Requirement 22),
+    with substantial code-drafting assistance from Claude (Anthropic).
 Creation Date:
     November 7, 2026: original student interface.
 Revisions:
@@ -35,6 +37,8 @@ Revisions:
     function calls, and standardized documentation with OpenAI Codex.
     November 22, 2026: Karim Lakhani and Ahmed Gharib added the Requirement 26
     borrowing history route.
+    December 2, 2026: Nathanael Getahun and Zema Samuel added the
+    Requirement 22 damage-report routes.
 Review Status:
     Zema Samuel reviewed his original branch implementation.
     The integrated version and revised documentation await team review.
@@ -69,6 +73,10 @@ from flask import (
 )
 
 from ..business_logic.loan_management import get_active_loans, get_borrowing_history
+from ..business_logic.maintenance_damage_management import (
+    DamageReportError, REPORT_STATUSES, get_student_damage_reports,
+    report_equipment_options, submit_damage_report,
+)
 from ..business_logic.reservation_management import (
     ReservationError, cancel_reservation, create_reservation,
     get_reservations_for_user, reservation_today,
@@ -142,6 +150,39 @@ def borrowing_history():
     # borrower, so one student cannot open another student's history.
     loans = get_borrowing_history(current_user()["id"])
     return render_template("borrowing_history.html", active_page="student", loans=loans)
+
+
+# ---------------------------------------------------------------------------
+# Requirement 22: Submit a damage report and view the student's own reports
+# ---------------------------------------------------------------------------
+
+@student_bp.route("/student/damage-reports", methods=["GET", "POST"])
+@role_required(ROLE_STUDENT)
+def damage_reports():
+    """Render the damage-report form and the student's reports, or save a report."""
+    student = current_user()
+    error = None
+    if request.method == "POST":
+        if not csrf_is_valid():
+            abort(400)
+        try:
+            # The submitter comes from the session; the form only picks the item.
+            saved = submit_damage_report(student["id"], request.form)
+        except DamageReportError as err:
+            error = str(err)
+        else:
+            # Confirm the committed report and redirect to avoid resubmission.
+            flash(f"Damage report submitted for {saved['equipment_name']} "
+                  f"({saved['asset_id']}). Staff will review it.", "success")
+            return redirect(url_for("student.damage_reports"), code=303)
+
+    # Only this student's reports are read; staff notes are never selected.
+    page = render_template("damage_reports.html", active_page="student", error=error,
+                           items=report_equipment_options(),
+                           reports=get_student_damage_reports(student["id"]),
+                           statuses=REPORT_STATUSES,
+                           form=request.form if request.method == "POST" else request.args)
+    return page, 400 if error else 200
 
 
 # ---------------------------------------------------------------------------

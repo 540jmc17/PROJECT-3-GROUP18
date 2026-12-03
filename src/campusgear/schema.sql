@@ -13,6 +13,11 @@
  * Uses standard SQLite table definitions and constraints.
  * Code Origin: Newly written for EECS 581 Project 3, Requirement 1.
  *
+ * Revisions:
+ *   December 2, 2026: Nathanael Getahun and Zema Samuel added the
+ *   damage_reports table for Requirement 22, with code-drafting assistance
+ *   from Claude (Anthropic). Existing tables are unchanged.
+ *
  */
 
 -- IF NOT EXISTS makes initialization safe to repeat; it does not alter old tables.
@@ -100,4 +105,26 @@ CREATE TABLE IF NOT EXISTS loans (
     -- user/item references above still apply.
     FOREIGN KEY (reservation_id, user_id, equipment_id)
         REFERENCES reservations(id, user_id, equipment_id) ON DELETE RESTRICT
+);
+
+-- Requirement 22: a student's report that an equipment item is damaged.
+-- Reports are separate from repair tickets (Requirement 19); staff read a
+-- report when deciding whether a repair ticket is needed. Added December 2,
+-- 2026 by Nathanael Getahun and Zema Samuel with Claude (Anthropic) assistance.
+CREATE TABLE IF NOT EXISTS damage_reports (
+    id INTEGER PRIMARY KEY,
+    -- The submitting student and the reported item must both exist.
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE RESTRICT,
+    description TEXT NOT NULL CHECK (trim(description) <> ''),
+    -- Handling status that staff update while managing the report.
+    status TEXT NOT NULL DEFAULT 'submitted'
+        CHECK (status IN ('submitted', 'in_review', 'resolved', 'dismissed')),
+    -- Staff-only notes; never shown on student pages.
+    staff_notes TEXT NOT NULL DEFAULT '',
+    -- The staff member who last updated the report (NULL until reviewed).
+    reviewed_by INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+    -- Automatically record submission time in UTC; Z means UTC.
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT
 );

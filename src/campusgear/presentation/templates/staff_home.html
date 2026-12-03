@@ -3,13 +3,15 @@ Module Name: staff_home.html
 Description:
     Staff landing page for CampusGear. Provides a greeting and navigation
     cards for inventory, equipment registration (Requirement 2), reservation
-    viewing (Requirement 10), checkout (Requirements 11 and 12), and equipment
-    returns (Requirement 13). These cards form the staff menu (Requirement 7).
+    viewing (Requirement 10), checkout (Requirements 11 and 12), equipment
+    returns (Requirement 13), the equipment dashboard (Requirement 24),
+    damage reports (Requirement 22), and loan extensions (Requirement 28).
+    These cards form the staff menu (Requirement 7).
 Inputs:
     The authenticated staff member supplied as user by presentation/staff.py.
     The template uses user.name for the greeting.
 Outputs:
-    A staff greeting and five numbered navigation cards with distinct destinations.
+    A staff greeting and eight numbered navigation cards with distinct destinations.
 Implementation Authors:
     Zema Samuel: original staff interface.
     Ahmed Gharib: equipment registration link, with Claude (Anthropic) assistance.
@@ -21,6 +23,9 @@ Revisions:
     November 19, 2026: checkout link added.
     November 22, 2026: retained the reservation card, standardized the five
     card layouts, and revised documentation with OpenAI Codex assistance.
+    December 2, 2026: Nathanael Getahun and Zema Samuel added the dashboard,
+    damage-report, and loan-extension cards (Requirements 24, 22, and 28)
+    with Claude (Anthropic) assistance.
 Review Status:
     Ahmed Gharib reviewed the registration link; Pranav Reddy reviewed checkout.
 Documentation Attribution:
@@ -94,6 +99,30 @@ Errors:
         <h3>Return equipment</h3>
         <p>Record a return and the equipment's condition.</p>
         <span class="feature-link">Record a return <span aria-hidden="true">&rarr;</span></span>
+      </a>
+
+      {# Requirement 24: totals for available, reserved, checked-out, and overdue items. #}
+      <a class="feature-card" href="{{ url_for('staff.dashboard') }}">
+        <span class="feature-icon" aria-hidden="true">06</span>
+        <h3>Equipment dashboard</h3>
+        <p>See equipment totals and overdue loans at a glance.</p>
+        <span class="feature-link">Open dashboard <span aria-hidden="true">&rarr;</span></span>
+      </a>
+
+      {# Requirement 22: review and manage student damage reports. #}
+      <a class="feature-card" href="{{ url_for('staff.damage_reports') }}">
+        <span class="feature-icon" aria-hidden="true">07</span>
+        <h3>Damage reports</h3>
+        <p>Review damage reported by students and update its status.</p>
+        <span class="feature-link">Manage reports <span aria-hidden="true">&rarr;</span></span>
+      </a>
+
+      {# Requirement 28: extend an active loan when no reservation conflicts. #}
+      <a class="feature-card" href="{{ url_for('staff.extend_loan_route') }}">
+        <span class="feature-icon" aria-hidden="true">08</span>
+        <h3>Extend a loan</h3>
+        <p>Move a checked-out item's return date later.</p>
+        <span class="feature-link">Extend return date <span aria-hidden="true">&rarr;</span></span>
       </a>
     </div>
   </div>

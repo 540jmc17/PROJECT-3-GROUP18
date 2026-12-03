@@ -1,0 +1,102 @@
+{#
+Module Name: extend_loan.html
+Description:
+    Staff loan-extension page (Requirement 28). Lists active loans with
+    their current expected return dates and lets staff enter a later date.
+    The business layer rejects the extension if another reservation for the
+    same item overlaps the extended period.
+Inputs:
+    loans: active loans (id, student_name, equipment_name, asset_id,
+    checkout_date, due_date).
+    form: submitted values after a rejected extension.
+    error: a rejection message, or None.
+Outputs:
+    A table of active loans and current due dates, the extension form, and
+    a confirmation or rejection message.
+Implementation Authors:
+    Nathanael Getahun and Zema Samuel, with substantial code-drafting
+    assistance from Claude (Anthropic).
+Creation Date:
+    December 2, 2026.
+Revisions:
+    None.
+Review Status:
+    Awaiting review by Nathanael Getahun and Zema Samuel.
+External Sources / AI Attribution:
+    Drafted with Claude (Anthropic). Uses HTML, Jinja2, and Flask url_for().
+Code Origin:
+    Newly written for EECS 581 Project 3, Sprint 3, Requirement 28.
+Preconditions:
+    The staff.extend_loan_route route authorizes a staff account.
+Postconditions:
+    The form posts to the same route with a CSRF token.
+Errors:
+    Jinja2 autoescaping protects interpolated values.
+#}
+{% extends "base.html" %}
+{% block title %}Extend a loan{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="shell">
+    <span class="eyebrow">CampusGear / Staff</span>
+    <h1>Extend a loan</h1>
+    <p>Give a student more time with checked-out equipment when no one else has it reserved.</p>
+  </div>
+</section>
+<section class="section">
+  <div class="shell">
+    <div class="auth-card checkout-card">
+      {% if error %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endif %}
+      {% for message in get_flashed_messages(category_filter=['success']) %}
+        <p class="alert alert-success" role="status">{{ message }}</p>
+      {% endfor %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-field">
+          <label for="loan">Active loan</label>
+          <select id="loan" name="loan_id" required>
+            <option value="">{{ 'Select a loan' if loans else 'No active loans' }}</option>
+            {% for loan in loans %}
+              <option value="{{ loan.id }}" {% if form.get('loan_id') == loan.id|string %}selected{% endif %}>Loan #{{ loan.id }} · {{ loan.student_name }} · {{ loan.equipment_name }} ({{ loan.asset_id }}) · due {{ loan.due_date }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="new-due-date">New expected return date</label>
+          <input id="new-due-date" type="date" name="new_due_date" value="{{ form.get('new_due_date', '') }}" required>
+        </div>
+        <button class="button button-primary" type="submit" {% if not loans %}disabled{% endif %}>Extend return date</button>
+      </form>
+    </div>
+
+    <h2 class="section-subtitle">Active loans</h2>
+    {% if loans %}
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Loan</th>
+            <th scope="col">Student</th>
+            <th scope="col">Equipment</th>
+            <th scope="col">Checked out</th>
+            <th scope="col">Current return date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for loan in loans %}
+            <tr>
+              <td>#{{ loan.id }}</td>
+              <td>{{ loan.student_name }}</td>
+              <td>{{ loan.equipment_name }} ({{ loan.asset_id }})</td>
+              <td>{{ loan.checkout_date }}</td>
+              <td><time datetime="{{ loan.due_date }}">{{ loan.due_date }}</time></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>No equipment is checked out right now.</p>
+    {% endif %}
+    <a class="button button-secondary" href="{{ url_for('staff.staff_home') }}">Back to staff home</a>
+  </div>
+</section>
+{% endblock %}

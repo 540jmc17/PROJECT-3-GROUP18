@@ -178,6 +178,7 @@ In PowerShell, set one for the current window with `$env:CAMPUSGEAR_ENABLE_TEST_
 ## Team Integration Notes
 
 - Login, privacy and decorators (Req 5 and 6): [docs/AUTH_HANDOFF.md](docs/AUTH_HANDOFF.md)
+- Damage reports, dashboard totals and loan extensions (Req 22, 24 and 28): [docs/SPRINT3_DAMAGE_DASHBOARD_EXTENSION_HANDOFF.md](docs/SPRINT3_DAMAGE_DASHBOARD_EXTENSION_HANDOFF.md)
 
 ## Running Tests
 

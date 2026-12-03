@@ -4,17 +4,21 @@ Description:
     Staff Interface of CampusGear's Presentation Layer. Defines the staff
     landing page (Requirement 7), equipment registration (Requirement 2),
     reservation list (Requirement 10), reservation and direct checkout
-    (Requirements 11 and 12), equipment returns (Requirement 13), and the
-    on-screen return confirmation (Requirement 29).
+    (Requirements 11 and 12), equipment returns (Requirement 13), the
+    on-screen return confirmation (Requirement 29), damage-report management
+    (Requirement 22), the equipment dashboard (Requirement 24), and loan
+    return-date extensions (Requirement 28).
 
     Staff-role decorators protect every route (Requirement 6). POST handlers
     validate CSRF tokens before delegating writes to the business layer.
 Inputs:
     HTTP requests from staff accounts, authenticated session details, and
-    equipment registration, checkout, or return form fields with csrf_token.
+    equipment registration, checkout, return, damage-report update, or loan
+    extension form fields with csrf_token.
 Outputs:
     Rendered staff pages, validation errors, and redirects with confirmation
-    messages after successful equipment registration, checkout, or return.
+    messages after successful equipment registration, checkout, return,
+    damage-report update, or loan extension.
 Implementation Authors:
     Zema Samuel: original staff interface and reservation list.
     Ahmed (Mado) Gharib: equipment registration, with substantial
@@ -22,6 +26,9 @@ Implementation Authors:
     OpenAI Codex: original staff checkout implementation for Pranav Reddy.
     Karim Lakhani and Ahmed Gharib: return confirmation message
     (Requirement 29), with Claude (Anthropic) code-drafting assistance.
+    Nathanael Getahun and Zema Samuel: damage-report management, dashboard,
+    and loan extensions (Requirements 22, 24, and 28), with substantial
+    code-drafting assistance from Claude (Anthropic).
 Creation Date:
     November 7, 2026: original staff interface.
 Revisions:
@@ -32,6 +39,8 @@ Revisions:
     combining branches; standardized documentation with OpenAI Codex assistance.
     November 22, 2026: Karim Lakhani and Ahmed Gharib made the return
     confirmation name the equipment and return date (Requirement 29).
+    December 2, 2026: Nathanael Getahun and Zema Samuel added Requirements
+    22, 24, and 28.
 Review Status:
     Ahmed Gharib reviewed equipment registration; Pranav Reddy reviewed checkout.
 Documentation Attribution:
@@ -50,7 +59,8 @@ Preconditions:
     The staff, reservation, checkout, and return templates are present.
 Postconditions:
     Authorized staff can view all reservations, register equipment, check out
-    equipment, and record returns. Successful writes commit in the business
+    equipment, record returns, manage damage reports, view dashboard totals,
+    and extend active loans. Successful writes commit in the business
     layer before confirmation messages are issued. Failed validation displays
     an error without reporting success.
 Errors:
@@ -62,10 +72,15 @@ Errors:
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
+from ..business_logic.dashboard_management import get_dashboard_totals
 from ..business_logic.equipment_management import EquipmentError, register_equipment
 from ..business_logic.loan_management import (
-    CheckoutError, ReturnError, RETURN_CONDITIONS,
-    check_out_equipment, checkout_options, return_equipment, return_options,
+    CheckoutError, ExtensionError, ReturnError, RETURN_CONDITIONS,
+    check_out_equipment, checkout_options, extend_loan, extension_options,
+    return_equipment, return_options,
+)
+from ..business_logic.maintenance_damage_management import (
+    DamageReportError, REPORT_STATUSES, get_all_damage_reports, update_damage_report,
 )
 from ..business_logic.reservation_management import get_reservations_for_user
 from ..business_logic.user_access import csrf_is_valid, current_user, role_required
@@ -194,3 +209,84 @@ def returns():
                            loans=return_options(), conditions=RETURN_CONDITIONS,
                            form=request.form if request.method == "POST" else {})
     return page, 400 if error else 200
+
+
+# ---------------------------------------------------------------------------
+# Requirement 22: Staff damage-report management
+# ---------------------------------------------------------------------------
+
+@staff_bp.get("/staff/damage-reports")
+@role_required(ROLE_STAFF)
+def damage_reports():
+    """Render every submitted damage report with its management controls."""
+    return render_template("staff_damage_reports.html", active_page="staff",
+                           reports=get_all_damage_reports(), statuses=REPORT_STATUSES)
+
+
+@staff_bp.post("/staff/damage-reports/<int:report_id>")
+@role_required(ROLE_STAFF)
+def update_damage_report_route(report_id):
+    """Save a report's handling status and staff notes, then reload the list.
+
+    Args:
+        report_id (int): The damage report ID supplied by the URL.
+
+    Returns:
+        Response: A redirect to the damage-report list with feedback.
+    """
+    if not csrf_is_valid():
+        abort(400)
+    try:
+        # The reviewing staff member comes from the session, not the form.
+        saved = update_damage_report(current_user()["id"], report_id, request.form)
+    except DamageReportError as err:
+        flash(str(err), "error")
+    else:
+        # Confirm only after the update commits; redirect to avoid resubmission.
+        flash(f"Damage report #{report_id} for {saved['equipment_name']} saved as "
+              f"{saved['status_label']}.", "success")
+    return redirect(url_for("staff.damage_reports"), code=303)
+
+
+# ---------------------------------------------------------------------------
+# Requirement 24: Staff equipment dashboard
+# ---------------------------------------------------------------------------
+
+@staff_bp.get("/staff/dashboard")
+@role_required(ROLE_STAFF)
+def dashboard():
+    """Render the equipment totals calculated from the current saved records."""
+    # Totals are recalculated on every request, so a reload shows updates.
+    return render_template("staff_dashboard.html", active_page="staff",
+                           totals=get_dashboard_totals())
+
+
+# ---------------------------------------------------------------------------
+# Requirement 28: Extend an active loan's return date
+# ---------------------------------------------------------------------------
+
+@staff_bp.route("/staff/loans/extend", methods=["GET", "POST"])
+@role_required(ROLE_STAFF)
+def extend_loan_route():
+    """Render active loans or save a staff extension of one loan's due date."""
+    error = None
+    if request.method == "POST":
+        if not csrf_is_valid():
+            abort(400)
+        try:
+            # The business layer checks the loan, the date, and reservation conflicts.
+            saved = extend_loan(request.form)
+        except ExtensionError as err:
+            error = str(err)
+        else:
+            flash(f"Return date extended. {saved['equipment_name']} ({saved['asset_id']}) "
+                  f"for {saved['student_name']} is now due {saved['new_due_date']} "
+                  f"(was {saved['old_due_date']}).", "success")
+            return redirect(url_for("staff.extend_loan_route"), code=303)
+
+    # Show current due dates; keep submitted values after a rejected extension.
+    page = render_template("extend_loan.html", active_page="staff", error=error,
+                           loans=extension_options(),
+                           form=request.form if request.method == "POST" else {})
+    return page, 400 if error else 200
+

@@ -414,3 +414,23 @@ h3 { font-size: 1.12rem; letter-spacing: -.015em; }
 .status-badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .85rem; font-weight: 700; }
 .status-available { color: #1d5e33; background: #eaf7ee; }
 .status-unavailable { color: #8a1f2d; background: #fdecee; }
+
+/* Req 22/24/28 styles: damage reports, staff dashboard totals, loan extension.
+   Authors: Nathanael Getahun and Zema Samuel, drafted with Claude (Anthropic). Dec 2, 2026.
+   Awaiting review by Nathanael Getahun and Zema Samuel. */
+.section-subtitle { margin: 40px 0 12px; font-size: 1.4rem; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; margin-bottom: 18px; }
+.stat-card { display: flex; flex-direction: column; gap: 6px; padding: 22px; border: 1px solid var(--border); border-radius: 16px; background: var(--white); }
+.stat-label { color: var(--muted); font-size: .92rem; font-weight: 600; }
+.stat-value { font-size: 2.4rem; font-weight: 800; line-height: 1; color: var(--ink); }
+.stat-good .stat-value { color: #1d5e33; }
+.stat-alert { border-color: #f3b8bf; background: #fdecee; }
+.stat-alert .stat-value { color: #8a1f2d; }
+.stat-note { color: var(--muted); font-size: .9rem; margin-bottom: 24px; }
+.report-form .form-field { margin-bottom: 10px; }
+.report-form textarea { min-height: 64px; }
+.report-meta { color: var(--muted); font-size: .82rem; margin: 0 0 8px; }
+.report-submitted { color: #1d4e8a; background: #e8f1ff; }
+.report-in_review { color: #7a4b00; background: #fff4dc; }
+.report-resolved { color: #1d5e33; background: #eaf7ee; }
+.report-dismissed { color: #555; background: #f0f0f0; }

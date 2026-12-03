@@ -30,6 +30,9 @@ FIELDS = {
     'reservations': {'user_id', 'equipment_id', 'pickup_date', 'return_date', 'status'},
     'loans': {'user_id', 'equipment_id', 'reservation_id', 'checkout_date',
               'due_date', 'actual_return_date', 'status'},
+    # Requirement 22 (December 2, 2026): student damage reports.
+    'damage_reports': {'user_id', 'equipment_id', 'description', 'status',
+                       'staff_notes', 'reviewed_by', 'updated_at'},
 }
 
 

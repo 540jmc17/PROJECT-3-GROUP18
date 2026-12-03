@@ -5,8 +5,10 @@ Description:
     checkout from a reservation (Requirement 11), direct checkout without a
     reservation (Requirement 12), equipment returns (Requirement 13), and
     retrieval of active student loans and due dates (Requirement 16),
-    student borrowing history (Requirement 26), and the details used in the
-    staff return confirmation message (Requirement 29).
+    student borrowing history (Requirement 26), the details used in the
+    staff return confirmation message (Requirement 29), and staff extension
+    of an active loan's expected return date when no other reservation for
+    the same item conflicts (Requirement 28).
 Inputs:
     Checkout and return form fields, authenticated student IDs for loan
     retrieval, and the Flask application's DATABASE configuration value.
@@ -27,6 +29,9 @@ Revisions:
     November 22, 2026: Karim Lakhani and Ahmed Gharib added Requirement 26
     (get_borrowing_history) and Requirement 29 (return_equipment now returns
     the saved equipment name and return date) with Claude assistance.
+    December 2, 2026: Nathanael Getahun and Zema Samuel added Requirement 28
+    (extension_options and extend_loan) with substantial code-drafting
+    assistance from Claude (Anthropic).
 Review Status:
     Pranav Reddy reviewed the original staff implementation.
     The integrated version and revised documentation await team review.
@@ -48,12 +53,15 @@ Postconditions:
     Checkout saves a loan and marks the item and any linked reservation as
     'checked_out'. Return marks the loan 'returned', records the return date,
     updates item condition/availability, and completes a linked reservation
-    when its status is 'checked_out'. Related writes commit or roll back
+    when its status is 'checked_out'. An extension saves only a later due
+    date on an active loan whose extended period overlaps no outstanding
+    reservation for the same item. Related writes commit or roll back
     together. Active-loan and borrowing-history retrieval read records
     without modifying them.
 Errors:
     Invalid or ineligible checkouts raise CheckoutError. Invalid or ineligible
-    returns raise ReturnError. Configuration and database errors propagate to
+    returns raise ReturnError. Invalid, ineligible, or conflicting extensions
+    raise ExtensionError and leave the original due date unchanged. Configuration and database errors propagate to
     callers. SQL values are supplied as bound parameters.
 """
 
@@ -63,6 +71,7 @@ from flask import current_app
 
 from ..config import ROLE_STUDENT
 from ..db import get_record, insert_record, transaction
+from .reservation_management import reservation_today
 
 
 # ---------------------------------------------------------------------------
@@ -351,3 +360,116 @@ def get_borrowing_history(student_id):
             """,
             (student_id,),
         ).fetchall()
+
+
+# ---------------------------------------------------------------------------
+# Requirement 28: Staff extension of an active loan's return date
+# ---------------------------------------------------------------------------
+
+class ExtensionError(ValueError):
+    """A loan extension could not be saved; the original due date is unchanged."""
+
+
+def extension_options():
+    """Retrieve active loans that staff can extend, ordered by due date.
+
+    Returns:
+        list: SQLite rows containing the loan ID, checkout and current due
+            dates, borrower name, equipment name, and asset ID. Returned
+            loans are excluded.
+    """
+    # Active loans are the same rows the return form lists.
+    return return_options()
+
+
+def extend_loan(form, *, today=None):
+    """Save a later expected return date when no reservation conflicts.
+
+    Args:
+        form (Mapping): loan_id and new_due_date in YYYY-MM-DD format.
+        today (date, optional): The date used to reject past due dates.
+            Defaults to the current KU campus date.
+
+    Returns:
+        dict: equipment_name, asset_id, student_name, old_due_date, and
+            new_due_date, read from the database and returned only after the
+            transaction commits (used in the staff confirmation message).
+
+    Raises:
+        ExtensionError: If the date is invalid, the loan is not active, the
+            new date is not later than the current due date or is in the past,
+            or the extended period overlaps another reservation for the item.
+
+    Notes:
+        The extended loan covers checkout_date through new_due_date. It
+        conflicts with a reservation when reservation.pickup_date <
+        new_due_date and reservation.return_date > checkout_date, the same
+        overlap rule as check_availability(); touching endpoints are allowed.
+        Only outstanding reservations (status 'reserved') block an extension.
+        The loan's own reservation is already 'checked_out', so it is never
+        treated as a conflict.
+    """
+    if today is None:
+        today = reservation_today()
+    new_due_date = form.get("new_due_date", "")
+    try:
+        new_due = date.fromisoformat(new_due_date)
+    except ValueError as err:
+        raise ExtensionError("Enter a valid new return date in YYYY-MM-DD format.") from err
+    # Match the exact YYYY-MM-DD format required by the database.
+    if new_due.isoformat() != new_due_date:
+        raise ExtensionError("Use YYYY-MM-DD for the new return date.")
+
+    with transaction(current_app.config["DATABASE"]) as connection:
+        # Lock before reading so a return or a new reservation cannot slip in
+        # between the conflict check and the update.
+        connection.execute("BEGIN IMMEDIATE")
+        loan = connection.execute("""
+            SELECT l.id, l.equipment_id, l.checkout_date, l.due_date, l.status,
+                   l.actual_return_date, u.name AS student_name,
+                   e.name AS equipment_name, e.asset_id
+            FROM loans AS l
+            JOIN users AS u ON u.id = l.user_id
+            JOIN equipment AS e ON e.id = l.equipment_id
+            WHERE l.id = ?
+        """, (form.get("loan_id"),)).fetchone()
+        if loan is None:
+            raise ExtensionError("Select an active loan to extend.")
+        # Returned loans cannot be extended (Requirement 28).
+        if loan["status"] != "checked_out" or loan["actual_return_date"] is not None:
+            raise ExtensionError("This loan has already been returned and cannot be extended.")
+        if new_due_date <= loan["due_date"]:
+            raise ExtensionError(
+                f"The new return date must be later than the current return date "
+                f"({loan['due_date']}).")
+        if new_due < today:
+            raise ExtensionError("The new return date cannot be in the past.")
+
+        # Check every outstanding reservation for the same item before saving.
+        conflict = connection.execute("""
+            SELECT r.pickup_date, r.return_date, u.name AS student_name
+            FROM reservations AS r
+            JOIN users AS u ON u.id = r.user_id
+            WHERE r.equipment_id = ? AND r.status = 'reserved'
+              AND r.pickup_date < ? AND r.return_date > ?
+            ORDER BY r.pickup_date, r.id
+            LIMIT 1
+        """, (loan["equipment_id"], new_due_date, loan["checkout_date"])).fetchone()
+        if conflict:
+            # Raising rolls back the transaction, so the due date is unchanged.
+            raise ExtensionError(
+                f"Extension rejected: {loan['equipment_name']} ({loan['asset_id']}) is "
+                f"reserved by {conflict['student_name']} from {conflict['pickup_date']} to "
+                f"{conflict['return_date']}. The return date stays {loan['due_date']}. "
+                f"Choose a date on or before {conflict['pickup_date']}.")
+
+        # Keep the active-loan condition on the update itself.
+        connection.execute("""
+            UPDATE loans SET due_date = ?
+            WHERE id = ? AND status = 'checked_out' AND actual_return_date IS NULL
+        """, (new_due_date, loan["id"]))
+
+    return {"equipment_name": loan["equipment_name"], "asset_id": loan["asset_id"],
+            "student_name": loan["student_name"], "old_due_date": loan["due_date"],
+            "new_due_date": new_due_date}
+
