@@ -26,6 +26,7 @@ Revisions:
     December 2, 2026: Nathanael Getahun and Zema Samuel added the dashboard,
     damage-report, and loan-extension cards (Requirements 24, 22, and 28)
     with Claude (Anthropic) assistance.
+    December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
 Review Status:
     Ahmed Gharib reviewed the registration link; Pranav Reddy reviewed checkout.
 Documentation Attribution:
@@ -60,6 +61,17 @@ Errors:
 </section>
 <section class="section">
   <div class="shell">
+    {% if overdue_loans %}
+      <section class="alert alert-info" id="overdue-notices" aria-labelledby="overdue-title">
+        <h2 id="overdue-title">Overdue equipment</h2>
+        <ul>
+          {% for loan in overdue_loans %}
+            <li>{{ loan.equipment_name }} ({{ loan.asset_id }}), borrowed by {{ loan.student_name }},
+              was due <time datetime="{{ loan.due_date }}">{{ loan.due_date }}</time>.</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
     <div class="feature-grid">
       {# Open the shared catalog to review equipment inventory. #}
       <a class="feature-card" href="{{ url_for('site.catalog') }}">

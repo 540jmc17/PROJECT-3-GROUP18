@@ -27,6 +27,7 @@ Revisions:
     borrowing history link with Claude (Anthropic) assistance.
     December 2, 2026: Nathanael Getahun and Zema Samuel added the Requirement 22
     damage report link with Claude (Anthropic) assistance.
+    December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
 Review Status:
     Pranav Reddy and Cameren Green reviewed the original Requirement 7 menu changes.
 Documentation Attribution:
@@ -60,6 +61,17 @@ Errors:
 </section>
 <section class="section">
   <div class="shell">
+    {% if overdue_loans %}
+      <section class="alert alert-info" id="overdue-notices" aria-labelledby="overdue-title">
+        <h2 id="overdue-title">Your overdue equipment</h2>
+        <ul>
+          {% for loan in overdue_loans %}
+            <li>{{ loan.equipment_name }} ({{ loan.asset_id }}) was due
+              <time datetime="{{ loan.due_date }}">{{ loan.due_date }}</time>.</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
     <div class="feature-grid">
       {# Open the student's private reservation and loan records. #}
       <a class="feature-card" href="{{ url_for('student.student_records', student_id=user.id) }}">

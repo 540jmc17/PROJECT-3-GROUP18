@@ -41,6 +41,7 @@ Revisions:
     confirmation name the equipment and return date (Requirement 29).
     December 2, 2026: Nathanael Getahun and Zema Samuel added Requirements
     22, 24, and 28.
+    December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
 Review Status:
     Ahmed Gharib reviewed equipment registration; Pranav Reddy reviewed checkout.
 Documentation Attribution:
@@ -77,7 +78,7 @@ from ..business_logic.equipment_management import EquipmentError, register_equip
 from ..business_logic.loan_management import (
     CheckoutError, ExtensionError, ReturnError, RETURN_CONDITIONS,
     check_out_equipment, checkout_options, extend_loan, extension_options,
-    return_equipment, return_options,
+    get_overdue_loans, return_equipment, return_options,
 )
 from ..business_logic.maintenance_damage_management import (
     DamageReportError, REPORT_STATUSES, get_all_damage_reports, update_damage_report,
@@ -100,7 +101,7 @@ staff_bp = Blueprint("staff", __name__)
 def staff_home():
     """Render the landing page for an authenticated staff member."""
     return render_template("staff_home.html", active_page="staff",
-                           user=current_user())
+                           user=current_user(), overdue_loans=get_overdue_loans())
 
 
 # ---------------------------------------------------------------------------

@@ -34,8 +34,10 @@ Revisions:
     assistance from Claude (Anthropic).
     December 3, 2026: an extension now also moves the linked reservation's
     return date (Requirement 28), drafted by Claude (Anthropic) for Zema Samuel.
+    December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
 Review Status:
     Pranav Reddy reviewed the original staff implementation.
+    Req 23 reviewed by Pranav Reddy.
 Documentation Attribution:
     Original documentation: Pranav Reddy, Jake Crawford, and John Pannell.
 External Sources / AI Attribution:
@@ -329,6 +331,32 @@ def get_active_loans(student_id):
             """,
             (student_id,),
         ).fetchall()
+
+
+# ---------------------------------------------------------------------------
+# Requirement 23: Read overdue loans for staff and student notices
+# ---------------------------------------------------------------------------
+
+# A loan due today is still current. The dashboard uses this filter too.
+OVERDUE_LOAN_FILTER = "l.status = 'checked_out' AND l.actual_return_date IS NULL AND l.due_date < ?"
+
+
+def get_overdue_loans(*, student_id=None):
+    """Read overdue loans, optionally limited to the authenticated student."""
+    sql = f"""
+        SELECT e.name AS equipment_name, e.asset_id, u.name AS student_name, l.due_date
+        FROM loans AS l
+        JOIN equipment AS e ON e.id = l.equipment_id
+        JOIN users AS u ON u.id = l.user_id
+        WHERE {OVERDUE_LOAN_FILTER}
+    """
+    parameters = [reservation_today().isoformat()]
+    if student_id is not None:
+        sql += " AND l.user_id = ?"
+        parameters.append(student_id)
+
+    with transaction(current_app.config["DATABASE"]) as connection:
+        return connection.execute(sql + " ORDER BY l.due_date, l.id", parameters).fetchall()
 
 
 # ---------------------------------------------------------------------------

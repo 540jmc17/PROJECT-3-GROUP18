@@ -39,6 +39,7 @@ Revisions:
     borrowing history route.
     December 2, 2026: Nathanael Getahun and Zema Samuel added the
     Requirement 22 damage-report routes.
+    December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
 Review Status:
     Zema Samuel reviewed his original branch implementation.
 Documentation Attribution:
@@ -71,7 +72,9 @@ from flask import (
     Blueprint, abort, current_app, flash, redirect, render_template, request, url_for,
 )
 
-from ..business_logic.loan_management import get_active_loans, get_borrowing_history
+from ..business_logic.loan_management import (
+    get_active_loans, get_borrowing_history, get_overdue_loans,
+)
 from ..business_logic.maintenance_damage_management import (
     DamageReportError, REPORT_STATUSES, get_student_damage_reports,
     report_equipment_options, submit_damage_report,
@@ -100,8 +103,11 @@ student_bp = Blueprint("student", __name__)
 @role_required(ROLE_STUDENT)
 def student_home():
     """Render the student landing page for the authenticated student."""
-    return render_template("student_home.html", active_page="student",
-                           user=current_user())
+    user = current_user()
+    # Use the signed-in student's ID to keep loan notices private.
+    overdue_loans = get_overdue_loans(student_id=user["id"])
+    return render_template("student_home.html", active_page="student", user=user,
+                           overdue_loans=overdue_loans)
 
 
 @student_bp.get("/students/<int:student_id>/records")

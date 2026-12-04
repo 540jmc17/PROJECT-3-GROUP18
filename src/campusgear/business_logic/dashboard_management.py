@@ -32,7 +32,7 @@ Implementation Authors:
 Creation Date:
     December 2, 2026.
 Revisions:
-    None.
+    December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
 Documentation Attribution:
     Nathanael Getahun and Zema Samuel, with assistance from Claude (Anthropic).
 External Sources / AI Attribution:
@@ -54,6 +54,7 @@ Errors:
 from flask import current_app
 
 from ..db import transaction
+from .loan_management import OVERDUE_LOAN_FILTER
 from .reservation_management import reservation_today
 
 
@@ -81,11 +82,7 @@ EQUIPMENT_TOTALS = """
     )
 """
 
-# Returned loans are excluded by both the status and the return date.
-OVERDUE_LOANS = """
-    SELECT COUNT(*) FROM loans
-    WHERE status = 'checked_out' AND actual_return_date IS NULL AND due_date < ?
-"""
+OVERDUE_LOANS = f"SELECT COUNT(*) FROM loans AS l WHERE {OVERDUE_LOAN_FILTER}"
 
 
 def get_dashboard_totals(*, today=None):
