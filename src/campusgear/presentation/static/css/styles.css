@@ -34,6 +34,8 @@
  * Revisions: December 2, 2026: Nathanael Getahun and Zema Samuel added the
  * Requirement 22/24/28 styles. December 3, 2026: scrolling table wrapper,
  * drafted by Claude (Anthropic) for Zema Samuel.
+ * Requirements 17/20/27: details and wide history/catalog tables.
+ * Drafted by OpenAI Codex for Jake Crawford and John Pannell, Dec 6, 2026.
  * Preconditions: Loaded by base.html.
  * Postconditions: Presentation only; no data is read or changed.
  * Errors: None. Browsers ignore declarations they do not support.
@@ -442,3 +444,13 @@ h3 { font-size: 1.12rem; letter-spacing: -.015em; }
 .report-in_review { color: #7a4b00; background: #fff4dc; }
 .report-resolved { color: #1d5e33; background: #eaf7ee; }
 .report-dismissed { color: #555; background: #f0f0f0; }
+
+/* Requirements 17/20/27: details and wide history/catalog tables.
+   Drafted by OpenAI Codex for Jake Crawford and John Pannell, Dec 6, 2026. */
+.equipment-table-scroll { overflow-x: auto; margin-bottom: 24px; }
+.equipment-table-scroll td { overflow-wrap: anywhere; }
+.equipment-table-scroll td:last-child a { display: inline-block; margin: 4px 8px 4px 0; }
+.equipment-facts { display: grid; grid-template-columns: minmax(95px, 140px) minmax(0, 1fr); gap: 10px 20px; margin: 24px 0; }
+.equipment-facts dt { font-weight: 700; }
+.equipment-facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.equipment-actions { margin: 24px 0; }

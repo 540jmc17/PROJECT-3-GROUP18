@@ -23,6 +23,9 @@ Outputs:
 
 Implementation Author: Jake Crawford and John Pannell, with substantial code-drafting assistance from ChatGPT Pro-6.
 Creation Date: 11/6/26.
+Revisions:
+    December 6, 2026: Jake Crawford and John Pannell added Requirement 27 (equipment details and history) with
+    OpenAI Codex assistance.
 Reviewed by: Jake Crawford and John Pannell.
 Documentation Author: Jake Crawford and John Pannell.
 External Sources / Attribution: Flask documentation - Blueprints and Application Routing.
@@ -34,9 +37,12 @@ Revisions: November 8, 2026 - Ahmed Gharib connected /catalog to the database
 
 # Import Blueprint to organize the website's routes.
 # Import render_template to display the HTML pages.
-from flask import Blueprint, render_template
+from flask import Blueprint, abort, render_template
 
-from .business_logic.equipment_management import get_catalog
+from .business_logic.equipment_management import (
+    get_catalog, get_equipment, get_equipment_history,
+)
+from .business_logic.user_access import current_user
 
 # Create a Blueprint named "site" to group our website routes.
 # This Blueprint is registered in __init__.py.
@@ -62,6 +68,25 @@ def catalog():
     return render_template("catalog.html", active_page="catalog",
                            items=items, available_count=available_count)
 
+# Requirement 27: display equipment details and history
+@site.get("/equipment/<int:equipment_id>")
+def equipment_details(equipment_id):
+    """Show public item details and history authorized for the current viewer.
+
+    The business layer filters history before it reaches the template: staff
+    see all records, students see only their own, and guests see no history.
+    The viewer comes from the authenticated session, never request parameters.
+    """
+    # Retrieve the equipment record and return 404 if the requested ID does not exist.
+    item = get_equipment(equipment_id)
+    if item is None:
+        abort(404)
+    # Pass the authenticated viewer to the business layer so it can filter history.
+    # Only the records permitted for that viewer are sent to the template.
+    return render_template(
+        "equipment_details.html", active_page="catalog", item=item,
+        history=get_equipment_history(equipment_id, current_user()), error=None,
+    )
 
 # About Page Route
 # Displays information about CampusGear and its purpose.

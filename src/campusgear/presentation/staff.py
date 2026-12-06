@@ -42,6 +42,9 @@ Revisions:
     December 2, 2026: Nathanael Getahun and Zema Samuel added Requirements
     22, 24, and 28.
     December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
+    December 6, 2026: Jake Crawford and John Pannell added Requirement 17
+    (equipment repair availability) and Requirement 20 (equipment information
+    editing) with OpenAI Codex assistance.
 Review Status:
     Ahmed Gharib reviewed equipment registration; Pranav Reddy reviewed checkout.
 Documentation Attribution:
@@ -74,7 +77,10 @@ Errors:
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 from ..business_logic.dashboard_management import get_dashboard_totals
-from ..business_logic.equipment_management import EquipmentError, register_equipment
+from ..business_logic.equipment_management import (
+    EquipmentError, EquipmentNotFound, get_equipment, get_equipment_history,
+    register_equipment, set_repair_status, update_equipment,
+)
 from ..business_logic.loan_management import (
     CheckoutError, ExtensionError, ReturnError, RETURN_CONDITIONS,
     check_out_equipment, checkout_options, extend_loan, extension_options,
@@ -134,6 +140,68 @@ def create_equipment():
     flash(f"Equipment \"{request.form.get('name', '').strip()}\" was registered.", "success")
     return redirect(url_for("site.catalog"))
 
+# ---------------------------------------------------------------------------
+# Requirements 17 and 20: Repair availability and equipment editing
+# ---------------------------------------------------------------------------
+
+@staff_bp.route("/staff/equipment/<int:equipment_id>/edit", methods=["GET", "POST"])
+@role_required(ROLE_STAFF)
+def edit_equipment(equipment_id):
+    """Edit descriptive information while preserving the item's identity/status."""
+    # Reject POST requests with an invalid CSRF token before processing changes.
+    if request.method == "POST" and not csrf_is_valid():
+        abort(400)
+    # Load the existing item so the form can be populated and unknown IDs return 404.
+    item = get_equipment(equipment_id)
+    if item is None:
+        abort(404)
+    error = None
+    if request.method == "POST":
+        # Delegate validation and saving to the business-logic layer.
+        try:
+            saved = update_equipment(equipment_id, request.form)
+        except EquipmentNotFound:
+            abort(404)
+        except EquipmentError as err:
+            error = str(err)
+        else:
+            flash(f'Equipment "{saved["name"]}" was updated.', "success")
+            return redirect(url_for("site.equipment_details", equipment_id=equipment_id))
+    # Preserve submitted values after validation errors so staff can correct them.
+    return render_template(
+        "edit_equipment.html", active_page="staff", item=item,
+        form=request.form if request.method == "POST" else item, error=error,
+    ), 400 if error else 200
+
+
+@staff_bp.post("/staff/equipment/<int:equipment_id>/repair")
+@role_required(ROLE_STAFF)
+def repair_equipment(equipment_id):
+    """Save repair availability; errors leave the saved item status unchanged."""
+    # Only staff may submit repair-status changes, and every POST must pass CSRF validation.
+    if not csrf_is_valid():
+        abort(400)
+    # The business-logic function validates the requested status and updates the database.
+    try:
+        saved = set_repair_status(equipment_id, request.form.get("status", ""))
+    except EquipmentNotFound:
+        abort(404)
+    # Keep the staff member on the equipment details page when a status change is rejected.
+    except EquipmentError as err:
+        # Reload the saved item so the page displays its unchanged database state.
+        item = get_equipment(equipment_id)
+        if item is None:
+            abort(404)
+        return render_template(
+            "equipment_details.html", active_page="catalog", item=item,
+            history=get_equipment_history(equipment_id, current_user()),
+            error=str(err),
+        ), 400
+    # Build the success notification from the status actually saved in the database.
+    message = ("marked unavailable while under repair"
+               if saved["status"] == "maintenance" else "returned to available status")
+    flash(f'Equipment "{saved["name"]}" was {message}.', "success")
+    return redirect(url_for("site.equipment_details", equipment_id=equipment_id))
 
 # ---------------------------------------------------------------------------
 # Requirement 10: Staff reservation list
