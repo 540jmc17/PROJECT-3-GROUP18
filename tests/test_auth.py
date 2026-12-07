@@ -11,6 +11,8 @@
 # Dates: November 7, 2026
 # Revisions: Req 7 menu assertions carried over from sprint1-db-roles
 # (Pranav/Cameren, with OpenAI Codex assistance); registration link checked.
+# December 6, 2026: Jake Crawford and John Pannell added a new public endpoint with
+# OpenAI Codex assistance.
 # Preconditions: Run with `pytest` from the repository root. conftest.py
 #                provides an isolated temporary database for every test.
 # Postconditions: No file outside pytest's temporary directory is changed.
@@ -315,7 +317,7 @@ def test_test_routes_do_not_exist_unless_enabled():
 # Endpoints that are intentionally public. If a teammate adds a new public
 # page, add its endpoint here on purpose; otherwise this test fails to warn
 # that a route may be missing @login_required / @role_required.
-PUBLIC_ENDPOINTS = {"static", "site.home", "site.catalog", "site.about",
+PUBLIC_ENDPOINTS = {"static", "site.home", "site.catalog", "site.equipment_details", "site.about",
                     "auth.login", "auth.logout"}
 
 

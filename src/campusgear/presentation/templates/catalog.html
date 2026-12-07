@@ -40,6 +40,8 @@ signed-in students with substantial code-drafting assistance from ChatGPT Pro-6 
 - December 5, 2026 - Karim Lakhani and Ahmed Gharib added the search and
 filter bar, the result count, the no-matches message, and the Clear link
 (Requirement #21), with code-drafting assistance from Claude (Anthropic).
+- December 6, 2026 - Jake Crawford/John Pannell updated the equipment catalog with a scrollable table, condition and
+repair-status displays, and Details & History and staff Edit links with substantial code-drafting assistance from OpenAI Codex.
 Additional Inputs (Requirement #21): items, categories, filters,
 availability_filters, total_count, available_count, and is_filtered from
 site.catalog.
@@ -124,9 +126,10 @@ site.catalog.
       {% else %}
         <p>{{ available_count }} of {{ total_count }} items available.</p>
       {% endif %}
+      <div class="equipment-table-scroll" role="region" aria-label="Equipment catalog" tabindex="0">
       <table class="data-table">
         <thead>
-          <tr><th>Name</th><th>Category</th><th>Description</th><th>Asset ID</th><th>Availability</th><th></th></tr>
+          <tr><th>Name</th><th>Category</th><th>Description</th><th>Asset ID</th><th>Condition</th><th>Availability</th><th>Actions</th></tr>
         </thead>
         <tbody>
           {% for item in items %}
@@ -135,6 +138,7 @@ site.catalog.
             <td>{{ item.category }}</td>
             <td>{{ item.description }}</td>
             <td>{{ item.asset_id }}</td>
+            <td>{{ item.condition|replace('_', ' ') }}</td>
             <td>
               {% if item.status == 'available' %}
                 <span class="status-badge status-available">Available</span>
@@ -143,11 +147,19 @@ site.catalog.
                   <a href="{{ url_for('student.reserve_equipment', equipment_id=item.id) }}"
                      aria-label="Reserve {{ item.name }}">Reserve</a>
                 {% endif %}
+              {% elif item.status == 'maintenance' %}
+                <span class="status-badge status-unavailable">Unavailable (under repair / maintenance)</span>
               {% else %}
                 <span class="status-badge status-unavailable">Unavailable ({{ item.status|replace('_', ' ') }})</span>
               {% endif %}
             </td>
             <td>
+              <a href="{{ url_for('site.equipment_details', equipment_id=item.id) }}"
+                 aria-label="Details and history for {{ item.name }}">Details &amp; history</a>
+              {% if current_user and current_user.role == 'staff' %}
+                <a href="{{ url_for('staff.edit_equipment', equipment_id=item.id) }}"
+                   aria-label="Edit {{ item.name }}">Edit</a>
+              {% endif %}
               {% if current_user and current_user.role == 'student' and item.status == 'available' %}
                 <a class="button button-primary"
                    href="{{ url_for('student.new_reservation') }}?equipment_id={{ item.id }}">
@@ -159,6 +171,7 @@ site.catalog.
           {% endfor %}
         </tbody>
       </table>
+      </div>
     {% elif is_filtered and total_count %}
       {# Requirement 21: the catalog has items, but none match the current choices. #}
       <div class="empty-state" role="status">
