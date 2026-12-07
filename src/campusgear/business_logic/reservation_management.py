@@ -210,6 +210,10 @@ def create_reservation(student_id, equipment_id, start_date, end_date, *, today=
         # Lock before reading so competing writes cannot bypass the availability checks.
         connection.execute("BEGIN IMMEDIATE")
         equipment = get_record(connection, "equipment", equipment_id)
+        if equipment is not None and equipment["status"] == "maintenance":
+            raise ReservationError(
+                "This equipment is no longer available because it is under repair "
+                "or maintenance. Please choose a different item.")
         if equipment is None or equipment["status"] != "available":
             raise ReservationError("This equipment is no longer available.")
         # Check both booking tables using the same connection before saving the row.

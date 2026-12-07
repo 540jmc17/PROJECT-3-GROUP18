@@ -50,7 +50,9 @@ Errors:
     this file does not skip tests to hide incomplete integration.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from threading import Barrier
 
 import pytest
 
@@ -265,7 +267,7 @@ def test_equipment_becoming_unavailable_prevents_reservation(client, seeded_app,
         "end_date": "2026-11-20",
     })
     assert response.status_code == 400
-    assert b"no longer available" in response.data
+    assert b"under repair or maintenance" in response.data
 
     # Verify the outcome in storage, the student saw the error,
     # and no reservation was saved for the Tripod.
@@ -273,6 +275,53 @@ def test_equipment_becoming_unavailable_prevents_reservation(client, seeded_app,
         assert connection.execute(
             "SELECT COUNT(*) FROM reservations WHERE equipment_id = ?", (available_equipment,),
         ).fetchone()[0] == 0
+
+    selector = "/student/reservations/new"
+    data = {"csrf_token": get_token(client), "equipment_id": available_equipment,
+            "pickup_date": TODAY, "return_date": IN_3_DAYS}
+    denied = client.post(selector, data=data)
+    assert denied.status_code == 400
+    assert b"under repair or maintenance" in denied.data
+
+    with transaction(seeded_app.config["DATABASE"]) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM reservations WHERE equipment_id = ?", (available_equipment,)
+        ).fetchone()[0] == 0
+        connection.execute("UPDATE equipment SET status = 'available' WHERE id = ?",
+                           (available_equipment,))
+    assert client.post(selector, data=data).status_code == 303
+
+
+@pytest.mark.parametrize("second_start,expected_count", [(TOMORROW, 1), (IN_3_DAYS, 2)])
+def test_simultaneous_reservation_requests(seeded_app, available_equipment,
+                                           second_start, expected_count):
+    """Submit through both forms as different students against the same database."""
+    ready = Barrier(2)
+
+    def submit(account, url, fields):
+        client = seeded_app.test_client()
+        login(client, account)
+        fields["csrf_token"] = get_token(client)
+        ready.wait(timeout=10)
+        return client.post(url, data=fields)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(submit, STUDENT_A, f"/catalog/{available_equipment}/reserve",
+                            {"start_date": TODAY, "end_date": IN_3_DAYS})
+        second = pool.submit(submit, STUDENT_B, "/student/reservations/new",
+                             {"equipment_id": available_equipment,
+                              "pickup_date": second_start, "return_date": IN_5_DAYS})
+        responses = [first.result(), second.result()]
+
+    assert sum(response.status_code == 303 for response in responses) == expected_count
+    for response in responses:
+        if response.status_code != 303:
+            assert response.status_code == 400
+            assert b"already reserved" in response.data
+    with transaction(seeded_app.config["DATABASE"]) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM reservations WHERE equipment_id = ?", (available_equipment,)
+        ).fetchone()[0] == expected_count
 
 
 # ---------------------------------------------------------------------------
