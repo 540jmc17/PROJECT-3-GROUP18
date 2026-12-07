@@ -1,0 +1,163 @@
+{#
+Module Name: repair_tickets.html
+Description:
+    Staff repair-ticket page (Requirement 19). The top form opens a new
+    ticket for an equipment item, optionally linked to an open damage report
+    (Requirement 22). The table lists every ticket, open tickets first, and
+    gives each one a form to update its description, status, and notes.
+Inputs:
+    tickets: every repair ticket with equipment, report, and staff names.
+    statuses: ticket status keys mapped to display labels.
+    equipment: every registered item for the equipment selector.
+    reports: open damage reports for the optional report selector.
+    form: submitted new-ticket values to redisplay after an error.
+    error: the new-ticket error message, if any.
+Outputs:
+    A new-ticket form, a table of tickets with one update form per ticket,
+    and confirmation or error messages after a create or update.
+Implementation Authors:
+    Karim Lakhani and Ahmed Gharib, with code-drafting assistance from
+    Claude (Anthropic).
+Creation Date:
+    December 5, 2026.
+Revisions:
+    None.
+External Sources / AI Attribution:
+    Drafted with Claude (Anthropic). Uses HTML, Jinja2, and Flask url_for().
+    Layout follows staff_damage_reports.html (Requirement 22).
+Code Origin:
+    Newly written for EECS 581 Project 3, Sprint 3, Requirement 19.
+Preconditions:
+    The staff.repair_tickets route authorizes a staff account and supplies
+    the variables listed under Inputs.
+Postconditions:
+    The new-ticket form posts to staff.create_repair_ticket_route and each
+    update form posts to staff.update_repair_ticket_route, all with a CSRF token.
+Errors:
+    Jinja2 autoescaping protects interpolated values. Validation errors are
+    shown by the route; the browser checks are only a convenience.
+#}
+{% extends "base.html" %}
+{% block title %}Repair tickets{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="shell">
+    <span class="eyebrow">CampusGear / Staff</span>
+    <h1>Repair tickets</h1>
+    <p>Open a ticket for equipment that needs repair and track its progress.</p>
+  </div>
+</section>
+<section class="section">
+  <div class="shell">
+    {# Confirmation or update-error messages from the previous request. #}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <p class="alert alert-{{ category }}" role="status">{{ message }}</p>
+      {% endfor %}
+    {% endwith %}
+
+    {# NEW TICKET FORM: equipment and description are required; the report link is optional. #}
+    <div class="auth-card checkout-card ticket-create">
+      <h2>Open a repair ticket</h2>
+      {% if error %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endif %}
+      <form method="post" action="{{ url_for('staff.create_repair_ticket_route') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-field">
+          <label for="ticket-equipment">Equipment</label>
+          <select id="ticket-equipment" name="equipment_id" required>
+            <option value="">{{ 'Select an item' if equipment else 'No equipment registered' }}</option>
+            {% for item in equipment %}
+              <option value="{{ item.id }}" {% if form.get('equipment_id') == item.id|string %}selected{% endif %}>{{ item.name }} ({{ item.asset_id }}) · {{ item.status|replace('_', ' ') }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="ticket-report">Related damage report (optional)</label>
+          <select id="ticket-report" name="damage_report_id">
+            <option value="">No linked report</option>
+            {% for report in reports %}
+              <option value="{{ report.id }}" {% if form.get('damage_report_id') == report.id|string %}selected{% endif %}>Report #{{ report.id }} · {{ report.equipment_name }} ({{ report.asset_id }}) · {{ report.description|truncate(60) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="ticket-description">Repair description</label>
+          <textarea id="ticket-description" name="description" maxlength="1000" required>{{ form.get('description', '') }}</textarea>
+        </div>
+        <button class="button button-primary" type="submit" {% if not equipment %}disabled{% endif %}>Open ticket</button>
+      </form>
+    </div>
+
+    {# TICKET LIST: open and in-progress tickets first, each with its own update form. #}
+    {% if tickets %}
+      <div class="table-scroll">
+      <table class="data-table ticket-table">
+        <thead>
+          <tr>
+            <th scope="col">Ticket</th>
+            <th scope="col">Equipment</th>
+            <th scope="col">Damage report</th>
+            <th scope="col">Manage</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ticket in tickets %}
+            <tr>
+              <td>
+                #{{ ticket.id }}<br>
+                <time datetime="{{ ticket.created_at }}">{{ ticket.submitted_on }}</time><br>
+                <span class="status-badge ticket-{{ ticket.status }}">{{ statuses.get(ticket.status, ticket.status) }}</span><br>
+                <small>Opened by {{ ticket.creator_name }}</small>
+              </td>
+              <td>
+                {{ ticket.equipment_name }}<br><small>{{ ticket.asset_id }}</small><br>
+                <small>Item status: {{ ticket.equipment_status|replace('_', ' ') }}</small>
+              </td>
+              <td>
+                {% if ticket.damage_report_id %}
+                  Report #{{ ticket.damage_report_id }}<br><small>{{ ticket.report_description }}</small>
+                {% else %}
+                  <small>None</small>
+                {% endif %}
+              </td>
+              <td>
+                <form class="report-form" method="post" action="{{ url_for('staff.update_repair_ticket_route', ticket_id=ticket.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <div class="form-field">
+                    <label for="ticket-desc-{{ ticket.id }}">Description</label>
+                    <textarea id="ticket-desc-{{ ticket.id }}" name="description" maxlength="1000" required>{{ ticket.description }}</textarea>
+                  </div>
+                  <div class="form-field">
+                    <label for="ticket-status-{{ ticket.id }}">Status</label>
+                    <select id="ticket-status-{{ ticket.id }}" name="status">
+                      {% for key, label in statuses.items() %}
+                        <option value="{{ key }}" {% if ticket.status == key %}selected{% endif %}>{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label for="ticket-notes-{{ ticket.id }}">Staff notes</label>
+                    <textarea id="ticket-notes-{{ ticket.id }}" name="staff_notes" maxlength="1000">{{ ticket.staff_notes }}</textarea>
+                  </div>
+                  {% if ticket.updater_name %}
+                    <p class="report-meta">Last updated by {{ ticket.updater_name }} on {{ ticket.updated_on }}.</p>
+                  {% endif %}
+                  <button class="button button-small button-primary" type="submit">Save</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    {% else %}
+      <div class="empty-state" role="status">
+        <span class="empty-icon" aria-hidden="true">CG</span>
+        <h2>No repair tickets</h2>
+        <p>No repair tickets have been opened yet.</p>
+      </div>
+    {% endif %}
+    <a class="button button-secondary" href="{{ url_for('staff.staff_home') }}">Back to staff home</a>
+  </div>
+</section>
+{% endblock %}

@@ -442,3 +442,18 @@ h3 { font-size: 1.12rem; letter-spacing: -.015em; }
 .report-in_review { color: #7a4b00; background: #fff4dc; }
 .report-resolved { color: #1d5e33; background: #eaf7ee; }
 .report-dismissed { color: #555; background: #f0f0f0; }
+
+/* Requirement 19 (Karim Lakhani and Ahmed Gharib, December 5, 2026):
+   repair-ticket status badges, matching the damage-report badge colors. */
+.ticket-open { color: #1d4e8a; background: #e8f1ff; }
+.ticket-in_progress { color: #7a4b00; background: #fff4dc; }
+.ticket-completed { color: #1d5e33; background: #eaf7ee; }
+.ticket-cancelled { color: #555; background: #f0f0f0; }
+
+/* Requirement 21 (Karim Lakhani and Ahmed Gharib, December 5, 2026):
+   catalog search and filter bar. Fields wrap onto new lines on narrow screens. */
+.catalog-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 20px; }
+.catalog-filters .form-field { margin: 0; flex: 1 1 180px; }
+.catalog-filters .filter-actions { display: flex; gap: 8px; }
+.ticket-create { margin-bottom: 32px; }
+.ticket-table td { vertical-align: top; }

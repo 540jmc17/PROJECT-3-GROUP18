@@ -37,6 +37,12 @@ database-backed equipment table and availability badges (Requirement #3), with
 code-drafting assistance from Claude (Anthropic). Reviewed by Ahmed Gharib.
 - November 19, 2026 - Jake Crawford/John Pannell added a Reserve link for available equipment that is visible only to
 signed-in students with substantial code-drafting assistance from ChatGPT Pro-6 (Requirement #8).
+- December 5, 2026 - Karim Lakhani and Ahmed Gharib added the search and
+filter bar, the result count, the no-matches message, and the Clear link
+(Requirement #21), with code-drafting assistance from Claude (Anthropic).
+Additional Inputs (Requirement #21): items, categories, filters,
+availability_filters, total_count, available_count, and is_filtered from
+site.catalog.
 -->
 
 {# Use the shared website layout from base.html. #}
@@ -74,8 +80,50 @@ signed-in students with substantial code-drafting assistance from ChatGPT Pro-6 
       {% endfor %}
     {% endwith %}
 
+    {# SEARCH AND FILTERS (Requirement 21, Karim Lakhani and Ahmed Gharib)
+       A GET form so the chosen values stay in the URL. Each control keeps
+       its current value after the page reloads. Clear returns to /catalog.
+    #}
+    {% if total_count %}
+      <form class="catalog-filters" method="get" action="{{ url_for('site.catalog') }}" role="search">
+        <div class="form-field">
+          <label for="catalog-search">Search by name</label>
+          <input id="catalog-search" type="search" name="q" maxlength="100"
+                 value="{{ filters.search }}" placeholder="e.g. camera">
+        </div>
+        <div class="form-field">
+          <label for="catalog-category">Category</label>
+          <select id="catalog-category" name="category">
+            <option value="">All categories</option>
+            {% for name in categories %}
+              <option value="{{ name }}" {% if filters.category|lower == name|lower %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="catalog-availability">Availability</label>
+          <select id="catalog-availability" name="availability">
+            <option value="">Any availability</option>
+            {% for key, label in availability_filters.items() %}
+              <option value="{{ key }}" {% if filters.availability == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button class="button button-primary" type="submit">Search</button>
+          {% if is_filtered %}
+            <a class="button button-secondary" href="{{ url_for('site.catalog') }}">Clear</a>
+          {% endif %}
+        </div>
+      </form>
+    {% endif %}
+
     {% if items %}
-      <p>{{ available_count }} of {{ items|length }} items available.</p>
+      {% if is_filtered %}
+        <p role="status">Showing {{ items|length }} of {{ total_count }} items.</p>
+      {% else %}
+        <p>{{ available_count }} of {{ total_count }} items available.</p>
+      {% endif %}
       <table class="data-table">
         <thead>
           <tr><th>Name</th><th>Category</th><th>Description</th><th>Asset ID</th><th>Availability</th><th></th></tr>
@@ -111,6 +159,14 @@ signed-in students with substantial code-drafting assistance from ChatGPT Pro-6 
           {% endfor %}
         </tbody>
       </table>
+    {% elif is_filtered and total_count %}
+      {# Requirement 21: the catalog has items, but none match the current choices. #}
+      <div class="empty-state" role="status">
+        <span class="empty-icon" aria-hidden="true">CG</span>
+        <h2>No matching equipment</h2>
+        <p>No equipment matches your search and filters. Try different terms or clear the filters.</p>
+        <a class="button button-secondary" href="{{ url_for('site.catalog') }}">Clear search and filters</a>
+      </div>
     {% else %}
       <div class="empty-state" role="status">
         <span class="empty-icon" aria-hidden="true">CG</span>

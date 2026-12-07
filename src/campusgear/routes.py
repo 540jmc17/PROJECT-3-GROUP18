@@ -30,13 +30,21 @@ Code Origin: Newly written for EECS 581 Project 3 with assistance from ChatGPT.
 Revisions: November 8, 2026 - Ahmed Gharib connected /catalog to the database
     (Requirement #3) using get_catalog(), with code-drafting assistance from
     Claude (Anthropic). Reviewed by Ahmed Gharib.
+    December 5, 2026 - Karim Lakhani and Ahmed Gharib added catalog search
+    and filters (Requirement #21) using search_catalog(), with code-drafting
+    assistance from Claude (Anthropic). The catalog reads the optional
+    query-string values q (name search), category, and availability.
+Preconditions: create_app() registers this Blueprint and initializes the database.
+Postconditions: Pages render without modifying any records.
+Errors: Unknown filter values are ignored or produce an empty result with a
+    message; they never cause an error page.
 """
 
 # Import Blueprint to organize the website's routes.
 # Import render_template to display the HTML pages.
-from flask import Blueprint, render_template
+from flask import Blueprint, render_template, request
 
-from .business_logic.equipment_management import get_catalog
+from .business_logic.equipment_management import AVAILABILITY_FILTERS, search_catalog
 
 # Create a Blueprint named "site" to group our website routes.
 # This Blueprint is registered in __init__.py.
@@ -57,10 +65,15 @@ def home():
 @site.get("/catalog")
 def catalog():
     # Requirement #3 (Ahmed Gharib): load equipment from the database.
-    items = get_catalog()
-    available_count = sum(1 for item in items if item["status"] == "available")
+    # Requirement #21 (Karim Lakhani and Ahmed Gharib): apply the optional
+    # search text and filters from the URL. A GET form keeps the filters in
+    # the address, so refreshing or sharing the page keeps the same results,
+    # and visiting /catalog with no values clears them.
+    result = search_catalog(search=request.args.get("q", ""),
+                            category=request.args.get("category", ""),
+                            availability=request.args.get("availability", ""))
     return render_template("catalog.html", active_page="catalog",
-                           items=items, available_count=available_count)
+                           availability_filters=AVAILABILITY_FILTERS, **result)
 
 
 # About Page Route
