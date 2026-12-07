@@ -1,0 +1,73 @@
+{#
+Module Name: staff_dashboard.html
+Description:
+    Staff equipment dashboard (Requirement 24). Displays totals for all
+    registered equipment, available, reserved, and checked-out items, items
+    unavailable for repair or maintenance, and overdue loans.
+Inputs:
+    totals: total, available, reserved, checked_out, unavailable,
+    overdue_loans, and as_of, calculated by dashboard_management.py.
+Outputs:
+    Six total cards and the date used for the overdue count.
+Implementation Authors:
+    Nathanael Getahun and Zema Samuel, with substantial code-drafting
+    assistance from Claude (Anthropic).
+Creation Date:
+    December 2, 2026.
+Revisions:
+    None.
+External Sources / AI Attribution:
+    Drafted with Claude (Anthropic). Uses HTML, Jinja2, and Flask url_for().
+Code Origin:
+    Newly written for EECS 581 Project 3, Sprint 3, Requirement 24.
+Preconditions:
+    The staff.dashboard route authorizes a staff account and supplies totals.
+Postconditions:
+    Reloading the page shows totals recalculated from the saved records.
+Errors:
+    Jinja2 autoescaping protects interpolated values.
+#}
+{% extends "base.html" %}
+{% block title %}Equipment dashboard{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="shell">
+    <span class="eyebrow">CampusGear / Staff</span>
+    <h1>Equipment dashboard</h1>
+    <p>Totals from the current equipment, reservation, and loan records as of {{ totals.as_of }}.</p>
+  </div>
+</section>
+<section class="section">
+  <div class="shell">
+    {# Each item is counted in one availability group, so those four add up to the total. #}
+    <div class="stat-grid">
+      <div class="stat-card" id="total-equipment">
+        <span class="stat-label">Total equipment items</span>
+        <span class="stat-value">{{ totals.total }}</span>
+      </div>
+      <div class="stat-card stat-good" id="available-equipment">
+        <span class="stat-label">Available</span>
+        <span class="stat-value">{{ totals.available }}</span>
+      </div>
+      <div class="stat-card" id="reserved-equipment">
+        <span class="stat-label">Reserved</span>
+        <span class="stat-value">{{ totals.reserved }}</span>
+      </div>
+      <div class="stat-card" id="checked-out-equipment">
+        <span class="stat-label">Checked out</span>
+        <span class="stat-value">{{ totals.checked_out }}</span>
+      </div>
+      <div class="stat-card" id="unavailable-equipment">
+        <span class="stat-label">Under repair or maintenance</span>
+        <span class="stat-value">{{ totals.unavailable }}</span>
+      </div>
+      <div class="stat-card{% if totals.overdue_loans %} stat-alert{% endif %}" id="overdue-loans">
+        <span class="stat-label">Overdue loans</span>
+        <span class="stat-value">{{ totals.overdue_loans }}</span>
+      </div>
+    </div>
+    <p class="stat-note">Reserved counts items with an upcoming reservation that has not been checked out yet. Overdue loans are checked out and past their expected return date; returned loans are not counted.</p>
+    <a class="button button-secondary" href="{{ url_for('staff.staff_home') }}">Back to staff home</a>
+  </div>
+</section>
+{% endblock %}
