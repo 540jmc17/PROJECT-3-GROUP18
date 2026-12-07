@@ -133,3 +133,29 @@ CREATE TABLE IF NOT EXISTS damage_reports (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     updated_at TEXT
 );
+
+-- Requirement 19: a staff repair ticket that tracks the repair of one item.
+-- A ticket may point to the damage report that prompted it (Requirement 22);
+-- damage_reports itself is unchanged. Opening or updating a ticket does not
+-- change the equipment's status; marking an item unavailable while it is
+-- repaired is Requirement 17. Added December 5, 2026 by Karim Lakhani and
+-- Ahmed Gharib with Claude (Anthropic) assistance.
+CREATE TABLE IF NOT EXISTS repair_tickets (
+    id INTEGER PRIMARY KEY,
+    -- The item being repaired must exist.
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE RESTRICT,
+    -- Optional link to the student report that led to this ticket.
+    damage_report_id INTEGER REFERENCES damage_reports(id) ON DELETE RESTRICT,
+    description TEXT NOT NULL CHECK (trim(description) <> ''),
+    -- Repair progress that staff update while managing the ticket.
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'in_progress', 'completed', 'cancelled')),
+    -- Staff-only notes, such as parts ordered or the technician's findings.
+    staff_notes TEXT NOT NULL DEFAULT '',
+    -- The staff member who opened the ticket and the one who last changed it.
+    created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    updated_by INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+    -- Automatically record creation time in UTC; Z means UTC.
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT
+);

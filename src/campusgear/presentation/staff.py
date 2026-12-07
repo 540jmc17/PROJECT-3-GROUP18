@@ -6,19 +6,20 @@ Description:
     reservation list (Requirement 10), reservation and direct checkout
     (Requirements 11 and 12), equipment returns (Requirement 13), the
     on-screen return confirmation (Requirement 29), damage-report management
-    (Requirement 22), the equipment dashboard (Requirement 24), and loan
-    return-date extensions (Requirement 28).
+    (Requirement 22), the equipment dashboard (Requirement 24), loan
+    return-date extensions (Requirement 28), and repair-ticket creation and
+    management (Requirement 19).
 
     Staff-role decorators protect every route (Requirement 6). POST handlers
     validate CSRF tokens before delegating writes to the business layer.
 Inputs:
     HTTP requests from staff accounts, authenticated session details, and
-    equipment registration, checkout, return, damage-report update, or loan
-    extension form fields with csrf_token.
+    equipment registration, checkout, return, damage-report update, loan
+    extension, or repair-ticket form fields with csrf_token.
 Outputs:
     Rendered staff pages, validation errors, and redirects with confirmation
     messages after successful equipment registration, checkout, return,
-    damage-report update, or loan extension.
+    damage-report update, loan extension, or repair-ticket save.
 Implementation Authors:
     Zema Samuel: original staff interface and reservation list.
     Ahmed (Mado) Gharib: equipment registration, with substantial
@@ -28,6 +29,8 @@ Implementation Authors:
     (Requirement 29), with Claude (Anthropic) code-drafting assistance.
     Nathanael Getahun and Zema Samuel: damage-report management, dashboard,
     and loan extensions (Requirements 22, 24, and 28), with substantial
+    code-drafting assistance from Claude (Anthropic).
+    Karim Lakhani and Ahmed Gharib: repair tickets (Requirement 19), with
     code-drafting assistance from Claude (Anthropic).
 Creation Date:
     November 7, 2026: original staff interface.
@@ -42,6 +45,8 @@ Revisions:
     December 2, 2026: Nathanael Getahun and Zema Samuel added Requirements
     22, 24, and 28.
     December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
+    December 5, 2026: Karim Lakhani and Ahmed Gharib added the Requirement 19
+    repair-ticket routes.
     December 6, 2026: Jake Crawford and John Pannell added Requirement 17
     (equipment repair availability) and Requirement 20 (equipment information
     editing) with OpenAI Codex assistance.
@@ -64,7 +69,7 @@ Preconditions:
 Postconditions:
     Authorized staff can view all reservations, register equipment, check out
     equipment, record returns, manage damage reports, view dashboard totals,
-    and extend active loans. Successful writes commit in the business
+    extend active loans, and create and manage repair tickets. Successful writes commit in the business
     layer before confirmation messages are issued. Failed validation displays
     an error without reporting success.
 Errors:
@@ -87,7 +92,9 @@ from ..business_logic.loan_management import (
     get_overdue_loans, return_equipment, return_options,
 )
 from ..business_logic.maintenance_damage_management import (
-    DamageReportError, REPORT_STATUSES, get_all_damage_reports, update_damage_report,
+    DamageReportError, REPORT_STATUSES, RepairTicketError, TICKET_STATUSES,
+    create_repair_ticket, get_all_damage_reports, get_repair_tickets,
+    repair_ticket_options, update_damage_report, update_repair_ticket,
 )
 from ..business_logic.reservation_management import get_reservations_for_user
 from ..business_logic.user_access import csrf_is_valid, current_user, role_required
@@ -359,3 +366,74 @@ def extend_loan_route():
                            form=request.form if request.method == "POST" else {})
     return page, 400 if error else 200
 
+
+# ---------------------------------------------------------------------------
+# Requirement 19: Staff repair tickets
+# ---------------------------------------------------------------------------
+
+def _render_repair_tickets(form=None, error=None):
+    """Render the repair-ticket page with fresh choices and the ticket list.
+
+    Args:
+        form (Mapping or None): Submitted new-ticket values to redisplay
+            after a rejected create, or None for a blank form.
+        error (str or None): The create error to show, if any.
+
+    Returns:
+        tuple: The rendered page and HTTP 400 after an error, otherwise 200.
+    """
+    equipment, reports = repair_ticket_options()
+    page = render_template("repair_tickets.html", active_page="staff",
+                           tickets=get_repair_tickets(), statuses=TICKET_STATUSES,
+                           equipment=equipment, reports=reports,
+                           form=form or {}, error=error)
+    return page, 400 if error else 200
+
+
+@staff_bp.get("/staff/repair-tickets")
+@role_required(ROLE_STAFF)
+def repair_tickets():
+    """Render the new-ticket form and every repair ticket with its controls."""
+    return _render_repair_tickets()
+
+
+@staff_bp.post("/staff/repair-tickets")
+@role_required(ROLE_STAFF)
+def create_repair_ticket_route():
+    """Create a repair ticket, or redisplay the form with an error."""
+    if not csrf_is_valid():
+        abort(400)
+    try:
+        # The creating staff member comes from the session, not the form.
+        saved = create_repair_ticket(current_user()["id"], request.form)
+    except RepairTicketError as err:
+        # Keep the submitted values so staff can correct the rejected field.
+        return _render_repair_tickets(form=request.form, error=str(err))
+    # Confirm only after the ticket commits; redirect to avoid resubmission.
+    flash(f"Repair ticket #{saved['ticket_id']} opened for {saved['equipment_name']} "
+          f"({saved['asset_id']}).", "success")
+    return redirect(url_for("staff.repair_tickets"), code=303)
+
+
+@staff_bp.post("/staff/repair-tickets/<int:ticket_id>")
+@role_required(ROLE_STAFF)
+def update_repair_ticket_route(ticket_id):
+    """Save a ticket's description, status, and notes, then reload the list.
+
+    Args:
+        ticket_id (int): The repair ticket ID supplied by the URL.
+
+    Returns:
+        Response: A redirect to the repair-ticket list with feedback.
+    """
+    if not csrf_is_valid():
+        abort(400)
+    try:
+        # The updating staff member comes from the session, not the form.
+        saved = update_repair_ticket(current_user()["id"], ticket_id, request.form)
+    except RepairTicketError as err:
+        flash(str(err), "error")
+    else:
+        flash(f"Repair ticket #{ticket_id} for {saved['equipment_name']} saved as "
+              f"{saved['status_label']}.", "success")
+    return redirect(url_for("staff.repair_tickets"), code=303)

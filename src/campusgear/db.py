@@ -16,6 +16,8 @@ Uses standard Python and SQLite APIs.
 Code Origin: Newly written for EECS 581 Project 3, Requirement 1.
 Revisions: December 2, 2026: Nathanael Getahun and Zema Samuel added the
 damage_reports fields (Requirement 22), with Claude (Anthropic) assistance.
+December 5, 2026: Karim Lakhani and Ahmed Gharib added the repair_tickets
+fields (Requirement 19), with Claude (Anthropic) assistance.
 Preconditions: The database path is writable and schema.sql sits beside this file.
 Postconditions: Each transaction commits or rolls back, then closes.
 Errors: Unknown tables or fields raise ValueError; sqlite3 errors propagate.
@@ -38,6 +40,9 @@ FIELDS = {
     # Requirement 22 (December 2, 2026): student damage reports.
     'damage_reports': {'user_id', 'equipment_id', 'description', 'status',
                        'staff_notes', 'reviewed_by', 'updated_at'},
+    # Requirement 19 (December 5, 2026): staff repair tickets.
+    'repair_tickets': {'equipment_id', 'damage_report_id', 'description', 'status',
+                       'staff_notes', 'created_by', 'updated_by', 'updated_at'},
 }
 
 
