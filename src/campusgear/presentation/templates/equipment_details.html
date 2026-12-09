@@ -1,0 +1,135 @@
+{#
+Module Name: equipment_details.html
+Description: Public equipment information, role-filtered reservation/loan
+    history (Requirement 27), and staff repair controls (Requirement 17).
+Inputs: item, history already filtered by the business layer, error,
+    current_user and csrf_token().
+Outputs: Equipment details, authorized activity records, and staff-only actions.
+Implementation authors: Jake Crawford and John Pannell with substantial assistance from OpenAI Codex.
+Creation Date: December 6, 2026
+Revisions: December 9, 2026: Req 36 implemented by Pranav Reddy,
+    with assistance from OpenAI Codex.
+Reviewed by: Jake Crawford and John Pannell
+External Sources / Attribution: Uses standard HTML and Jinja.
+Code Origin: Newly written for EECS 581 Project 3, Requirement 17/20.
+#}
+{% extends "base.html" %}
+{% block title %}{{ item.name }} — Equipment Details{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="shell">
+    <span class="eyebrow">CampusGear / Equipment</span>
+    <h1>{{ item.name }}</h1>
+    <p>Asset ID: {{ item.asset_id }}</p>
+    <a href="{{ url_for('site.catalog') }}">Back to equipment catalog</a>
+  </div>
+</section>
+<section class="section">
+  <div class="shell">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <p class="alert alert-{{ category }}" role="status">{{ message }}</p>
+      {% endfor %}
+    {% endwith %}
+    {% if error %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endif %}
+
+    <h2>Equipment details</h2>
+    <dl class="equipment-facts">
+      <dt>Name</dt><dd>{{ item.name }}</dd>
+      <dt>Asset ID</dt><dd>{{ item.asset_id }}</dd>
+      <dt>Category</dt><dd>{{ item.category }}</dd>
+      <dt>Description</dt><dd>{{ item.description }}</dd>
+      <dt>Condition</dt><dd>{{ item.condition|replace('_', ' ') }}</dd>
+      <dt>Availability</dt>
+      <dd>
+        {% if item.status == 'available' %}
+          <span class="status-badge status-available">Available</span>
+        {% elif item.status == 'maintenance' %}
+          <span class="status-badge status-unavailable">Unavailable (under repair / maintenance)</span>
+        {% else %}
+          <span class="status-badge status-unavailable">Unavailable ({{ item.status|replace('_', ' ') }})</span>
+        {% endif %}
+      </dd>
+    </dl>
+
+    {% if current_user and current_user.role == 'staff' %}
+      <div class="equipment-actions">
+        <a class="button button-primary" href="{{ url_for('staff.edit_equipment', equipment_id=item.id) }}">Edit equipment</a>
+      </div>
+      <h2>Repair availability</h2>
+      {% if item.status == 'checked_out' %}
+        <p>Record the active loan's return before changing repair availability.</p>
+        <a href="{{ url_for('staff.returns') }}">Record a return</a>
+      {% else %}
+        {% if item.status == 'maintenance' %}
+          <p>Keep this item unavailable until repairs are complete. Update its condition if needed,
+            then mark it available. Existing reservations remain on the schedule.</p>
+        {% else %}
+          <p>Mark this item unavailable while it is being repaired. Existing reservations stay on record.</p>
+        {% endif %}
+        <form method="post" action="{{ url_for('staff.repair_equipment', equipment_id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="status" value="{{ 'available' if item.status == 'maintenance' else 'maintenance' }}">
+          <button type="submit" class="button button-secondary">
+            {{ 'Mark available after repair' if item.status == 'maintenance' else 'Mark unavailable for repair' }}
+          </button>
+        </form>
+      {% endif %}
+    {% elif current_user and current_user.role == 'student' %}
+      {% if on_waitlist %}
+        <p class="alert alert-info">You are on this waitlist.</p>
+      {% endif %}
+      {% if item.status == 'available' %}
+        <a class="button button-primary" href="{{ url_for('student.reserve_equipment', equipment_id=item.id) }}">Reserve equipment</a>
+      {% elif not on_waitlist %}
+        <form method="post" action="{{ url_for('student.join_equipment_waitlist', equipment_id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="button button-primary">Join waitlist</button>
+        </form>
+      {% endif %}
+    {% endif %}
+
+    <h2>Equipment history</h2>
+    {% if not current_user %}
+      <p>Sign in to view the equipment history available to your account.</p>
+      <a href="{{ url_for('auth.login') }}">Sign in</a>
+    {% else %}
+      {% if current_user.role == 'staff' %}
+        <p>Reservation and loan activity for this item, newest first.</p>
+      {% else %}
+        <p>Only your reservation and loan activity for this item is shown, newest first.</p>
+      {% endif %}
+      {% if history %}
+        <div class="equipment-table-scroll" role="region" aria-label="Equipment activity history" tabindex="0">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Activity</th><th scope="col">Activity date</th>
+                {% if current_user.role == 'staff' %}<th scope="col">Student</th>{% endif %}
+                <th scope="col">Pickup / checkout</th><th scope="col">Expected return / due</th>
+                <th scope="col">Returned</th><th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for event in history %}
+                <tr>
+                  <td>{{ event.type }} #{{ event.id }}</td>
+                  <td>{{ event.activity_date }}</td>
+                  {% if current_user.role == 'staff' %}<td>{{ event.student_name }}</td>{% endif %}
+                  <td>{{ event.start_date }}</td><td>{{ event.end_date }}</td>
+                  <td>{{ event.actual_return_date or '—' }}</td>
+                  <td>{{ event.status|replace('_', ' ') }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% elif current_user.role == 'staff' %}
+        <p class="alert alert-info" role="status">No reservation or loan history for this equipment yet.</p>
+      {% else %}
+        <p class="alert alert-info" role="status">You have no reservation or loan history for this equipment yet.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
