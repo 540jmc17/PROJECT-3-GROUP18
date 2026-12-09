@@ -44,6 +44,8 @@ Revisions:
     with assistance from OpenAI Codex.
 Review Status:
     Zema Samuel reviewed his original branch implementation.
+    December 9, 2026: Zema Samuel added the Requirement 38-40 question
+    routes and alerts, with Claude (Anthropic) assistance.
 Documentation Attribution:
     Original documentation: Zema Samuel, Jake Crawford, and John Pannell.
     Combined prologue and revised comments/docstrings: OpenAI Codex-assisted.
@@ -82,7 +84,12 @@ from ..business_logic.maintenance_damage_management import (
     DamageReportError, REPORT_STATUSES, get_student_damage_reports,
     report_equipment_options, submit_damage_report,
 )
-from ..business_logic.message_notification import get_notifications
+from ..business_logic.message_notification import (
+    get_notifications, get_question_notifications,
+)
+from ..business_logic.question_management import (
+    QuestionError, get_student_questions, submit_question,
+)
 from ..business_logic.reservation_management import (
     ReservationError, cancel_reservation, create_reservation,
     get_reservations_for_user, reservation_today,
@@ -113,7 +120,8 @@ def student_home():
     overdue_loans = get_overdue_loans(student_id=user["id"])
     notifications = get_notifications(user["id"])
     return render_template("student_home.html", active_page="student", user=user,
-                           overdue_loans=overdue_loans, notifications=notifications)
+                           overdue_loans=overdue_loans, notifications=notifications,
+                           question_notifications=get_question_notifications(user["id"]))
 
 
 @student_bp.get("/students/<int:student_id>/records")
@@ -418,3 +426,32 @@ student_bp.add_url_rule(
     "/student/reservations/<int:reservation_id>/cancel",
     endpoint="cancel_reservation_route", methods=["POST"], build_only=True,
 )
+
+
+# ---------------------------------------------------------------------------
+# Requirement 38: Ask staff a question and view the student's own questions
+# ---------------------------------------------------------------------------
+
+@student_bp.route("/student/questions", methods=["GET", "POST"])
+@role_required(ROLE_STUDENT)
+def questions():
+    """Render the question form and the student's questions, or save a question."""
+    student = current_user()
+    error = None
+    if request.method == "POST":
+        if not csrf_is_valid():
+            abort(400)
+        try:
+            # The asker comes from the session; the form supplies only the text.
+            submit_question(student["id"], request.form)
+        except QuestionError as err:
+            error = str(err)
+        else:
+            flash("Your question was sent to staff.", "success")
+            return redirect(url_for("student.questions"), code=303)
+
+    # Only this student's questions are read.
+    page = render_template("student_questions.html", active_page="student", error=error,
+                           questions=get_student_questions(student["id"]),
+                           form=request.form if request.method == "POST" else {})
+    return page, 400 if error else 200

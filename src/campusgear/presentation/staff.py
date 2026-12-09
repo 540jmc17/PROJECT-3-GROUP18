@@ -52,6 +52,8 @@ Revisions:
     editing) with OpenAI Codex assistance.
 Review Status:
     Ahmed Gharib reviewed equipment registration; Pranav Reddy reviewed checkout.
+    December 9, 2026: Zema Samuel added the Requirement 38-40 question
+    routes and alerts, with Claude (Anthropic) assistance.
 Documentation Attribution:
     Pranav Reddy is credited for the original checkout documentation revision.
 External Sources / AI Attribution:
@@ -96,6 +98,10 @@ from ..business_logic.maintenance_damage_management import (
     create_repair_ticket, get_all_damage_reports, get_repair_tickets,
     repair_ticket_options, update_damage_report, update_repair_ticket,
 )
+from ..business_logic.message_notification import get_question_notifications
+from ..business_logic.question_management import (
+    QuestionError, get_all_questions, respond_to_question,
+)
 from ..business_logic.reservation_management import get_reservations_for_user
 from ..business_logic.user_access import csrf_is_valid, current_user, role_required
 from ..config import ROLE_STAFF
@@ -114,7 +120,9 @@ staff_bp = Blueprint("staff", __name__)
 def staff_home():
     """Render the landing page for an authenticated staff member."""
     return render_template("staff_home.html", active_page="staff",
-                           user=current_user(), overdue_loans=get_overdue_loans())
+                           user=current_user(), overdue_loans=get_overdue_loans(),
+                           question_notifications=get_question_notifications(
+                               current_user()["id"]))
 
 
 # ---------------------------------------------------------------------------
@@ -437,3 +445,38 @@ def update_repair_ticket_route(ticket_id):
         flash(f"Repair ticket #{ticket_id} for {saved['equipment_name']} saved as "
               f"{saved['status_label']}.", "success")
     return redirect(url_for("staff.repair_tickets"), code=303)
+
+
+# ---------------------------------------------------------------------------
+# Requirement 39: Staff view and respond to student questions
+# ---------------------------------------------------------------------------
+
+@staff_bp.get("/staff/questions")
+@role_required(ROLE_STAFF)
+def questions():
+    """Render every student question with a response form for unanswered ones."""
+    return render_template("staff_questions.html", active_page="staff",
+                           questions=get_all_questions())
+
+
+@staff_bp.post("/staff/questions/<int:question_id>")
+@role_required(ROLE_STAFF)
+def respond_to_question_route(question_id):
+    """Save a staff response, then reload the list.
+
+    Args:
+        question_id (int): The question ID supplied by the URL.
+
+    Returns:
+        Response: A redirect to the question list with feedback.
+    """
+    if not csrf_is_valid():
+        abort(400)
+    try:
+        # The responder comes from the session, not the form.
+        respond_to_question(current_user()["id"], question_id, request.form)
+    except QuestionError as err:
+        flash(str(err), "error")
+    else:
+        flash(f"Response to question #{question_id} sent to the student.", "success")
+    return redirect(url_for("staff.questions") + f"#question-{question_id}", code=303)

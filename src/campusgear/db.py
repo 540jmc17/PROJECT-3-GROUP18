@@ -18,6 +18,9 @@ Revisions: December 2, 2026: Nathanael Getahun and Zema Samuel added the
 damage_reports fields (Requirement 22), with Claude (Anthropic) assistance.
 December 5, 2026: Karim Lakhani and Ahmed Gharib added the repair_tickets
 fields (Requirement 19), with Claude (Anthropic) assistance.
+December 9, 2026: Zema Samuel added the student_questions and
+question_notifications fields (Requirements 38-40), with Claude (Anthropic)
+assistance.
 Preconditions: The database path is writable and schema.sql sits beside this file.
 Postconditions: Each transaction commits or rolls back, then closes.
 Errors: Unknown tables or fields raise ValueError; sqlite3 errors propagate.
@@ -43,6 +46,10 @@ FIELDS = {
     # Requirement 19 (December 5, 2026): staff repair tickets.
     'repair_tickets': {'equipment_id', 'damage_report_id', 'description', 'status',
                        'staff_notes', 'created_by', 'updated_by', 'updated_at'},
+    # Requirements 38-40 (December 9, 2026): student questions and their alerts.
+    'student_questions': {'user_id', 'subject', 'body', 'response',
+                          'responded_by', 'responded_at'},
+    'question_notifications': {'user_id', 'question_id', 'kind', 'message'},
 }
 
 

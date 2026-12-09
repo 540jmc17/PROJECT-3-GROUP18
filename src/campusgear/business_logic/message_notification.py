@@ -37,3 +37,44 @@ def get_notifications(user_id):
             SELECT message FROM notifications
             WHERE user_id = ? ORDER BY id DESC
         """, (user_id,)).fetchall()
+
+
+# ---------------------------------------------------------------------------
+# Requirement 40: Alerts for student questions and staff responses
+# ---------------------------------------------------------------------------
+
+def notify_staff_of_question(connection, question_id):
+    """Save one alert for each staff member when a student asks a question.
+
+    Called once inside the submit transaction, so alerts and the question
+    commit together and a page refresh cannot create duplicates.
+    """
+    connection.execute("""
+        INSERT INTO question_notifications (user_id, question_id, kind, message)
+        SELECT staff.id, q.id, 'question',
+               asker.name || ' asked a question: ' || q.subject
+        FROM student_questions AS q
+        JOIN users AS asker ON asker.id = q.user_id
+        CROSS JOIN users AS staff
+        WHERE q.id = ? AND staff.role = 'staff'
+    """, (question_id,))
+
+
+def notify_student_of_response(connection, question_id):
+    """Save one alert for the student who asked when staff respond."""
+    connection.execute("""
+        INSERT INTO question_notifications (user_id, question_id, kind, message)
+        SELECT q.user_id, q.id, 'response',
+               'Staff responded to your question: ' || q.subject
+        FROM student_questions AS q
+        WHERE q.id = ?
+    """, (question_id,))
+
+
+def get_question_notifications(user_id):
+    """Read the signed-in user's question alerts only, newest first."""
+    with transaction(current_app.config["DATABASE"]) as connection:
+        return connection.execute("""
+            SELECT question_id, kind, message FROM question_notifications
+            WHERE user_id = ? ORDER BY id DESC
+        """, (user_id,)).fetchall()

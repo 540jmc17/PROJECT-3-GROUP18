@@ -19,6 +19,9 @@
  *   from Claude (Anthropic). Existing tables are unchanged.
  *   December 9, 2026: Reqs 36 and 37 tables added by Pranav Reddy, with
  *   assistance from OpenAI Codex.
+ *   December 9, 2026: Zema Samuel added the student_questions and
+ *   question_notifications tables for Requirements 38-40, with Claude
+ *   (Anthropic) assistance. Existing tables are unchanged.
  *
  * Preconditions: Run by db.initialize() on a SQLite connection.
  * Postconditions: The tables exist and existing records are kept.
@@ -181,3 +184,34 @@ CREATE TABLE IF NOT EXISTS notifications (
 
 CREATE INDEX IF NOT EXISTS notifications_by_user
     ON notifications (user_id, id);
+
+-- Requirement 38: Questions students send to staff, with the staff response.
+CREATE TABLE IF NOT EXISTS student_questions (
+    id INTEGER PRIMARY KEY,
+    -- The asker comes from the session, never from the form.
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    subject TEXT NOT NULL CHECK (trim(subject) <> ''),
+    body TEXT NOT NULL CHECK (trim(body) <> ''),
+    -- Requirement 39: NULL until staff respond; then text, staff member, and time.
+    response TEXT,
+    responded_by INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+    responded_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS student_questions_by_user
+    ON student_questions (user_id, id);
+
+-- Requirement 40: Saved alerts about questions and responses. kind is
+-- 'question' (sent to staff) or 'response' (sent to the asking student).
+CREATE TABLE IF NOT EXISTS question_notifications (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    question_id INTEGER NOT NULL REFERENCES student_questions(id) ON DELETE RESTRICT,
+    kind TEXT NOT NULL CHECK (kind IN ('question', 'response')),
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS question_notifications_by_user
+    ON question_notifications (user_id, id);

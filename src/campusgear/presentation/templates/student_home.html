@@ -32,6 +32,8 @@ Revisions:
     with assistance from OpenAI Codex.
 Review Status:
     Pranav Reddy and Cameren Green reviewed the original Requirement 7 menu changes.
+    December 9, 2026: Zema Samuel added the question card and question
+    alerts (Requirements 38-40), with Claude (Anthropic) assistance.
 Documentation Attribution:
     Combined prologue: OpenAI Codex-assisted.
 External Sources / AI Attribution:
@@ -69,6 +71,17 @@ Errors:
         <ul>
           {% for notification in notifications %}
             <li>{{ notification.message }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+    {% if question_notifications %}
+      {# Requirement 40: alerts about the student's own questions only. #}
+      <section class="alert alert-info" id="question-notifications" aria-labelledby="question-notifications-title">
+        <h2 id="question-notifications-title">Your question updates</h2>
+        <ul>
+          {% for notification in question_notifications %}
+            <li><a href="{{ url_for('student.questions') }}#question-{{ notification.question_id }}">{{ notification.message }}</a></li>
           {% endfor %}
         </ul>
       </section>
@@ -131,6 +144,14 @@ Errors:
         <h3>Report damaged equipment</h3>
         <p>Tell staff about damage or a problem with an item.</p>
         <span class="feature-link">Report damage <span aria-hidden="true">&rarr;</span></span>
+      </a>
+
+      {# Requirement 38: ask staff a question and read the response. #}
+      <a class="feature-card" href="{{ url_for('student.questions') }}">
+        <span class="feature-icon" aria-hidden="true">07</span>
+        <h3>Ask staff a question</h3>
+        <p>Send a question to staff and read their responses.</p>
+        <span class="feature-link">Ask a question <span aria-hidden="true">&rarr;</span></span>
       </a>
     </div>
   </div>
