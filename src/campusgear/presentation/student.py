@@ -40,6 +40,8 @@ Revisions:
     December 2, 2026: Nathanael Getahun and Zema Samuel added the
     Requirement 22 damage-report routes.
     December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
+    December 9, 2026: Reqs 36 and 37 implemented by Pranav Reddy,
+    with assistance from OpenAI Codex.
 Review Status:
     Zema Samuel reviewed his original branch implementation.
 Documentation Attribution:
@@ -72,6 +74,7 @@ from flask import (
     Blueprint, abort, current_app, flash, redirect, render_template, request, url_for,
 )
 
+from ..business_logic.equipment_management import EquipmentNotFound
 from ..business_logic.loan_management import (
     get_active_loans, get_borrowing_history, get_overdue_loans,
 )
@@ -79,6 +82,7 @@ from ..business_logic.maintenance_damage_management import (
     DamageReportError, REPORT_STATUSES, get_student_damage_reports,
     report_equipment_options, submit_damage_report,
 )
+from ..business_logic.message_notification import get_notifications
 from ..business_logic.reservation_management import (
     ReservationError, cancel_reservation, create_reservation,
     get_reservations_for_user, reservation_today,
@@ -87,6 +91,7 @@ from ..business_logic.user_access import (
     csrf_is_valid, current_user, get_student_records,
     owner_or_staff_required, role_required,
 )
+from ..business_logic.waitlist_management import WaitlistError, join_waitlist
 from ..config import ROLE_STUDENT
 from ..db import get_record, transaction
 
@@ -106,8 +111,9 @@ def student_home():
     user = current_user()
     # Use the signed-in student's ID to keep loan notices private.
     overdue_loans = get_overdue_loans(student_id=user["id"])
+    notifications = get_notifications(user["id"])
     return render_template("student_home.html", active_page="student", user=user,
-                           overdue_loans=overdue_loans)
+                           overdue_loans=overdue_loans, notifications=notifications)
 
 
 @student_bp.get("/students/<int:student_id>/records")
@@ -128,6 +134,36 @@ def student_records(student_id):
     # Unpack the retrieved student, reservations, and loans into template values.
     return render_template("student_records.html", active_page="student",
                            user=current_user(), **data)
+
+
+# ---------------------------------------------------------------------------
+# Requirement 36: Join the waitlist for unavailable equipment
+# ---------------------------------------------------------------------------
+
+@student_bp.post("/equipment/<int:equipment_id>/waitlist")
+@role_required(ROLE_STUDENT)
+def join_equipment_waitlist(equipment_id):
+    """Join the selected item's waitlist and return to its details page."""
+    if not csrf_is_valid():
+        abort(400)
+
+    # The session supplies the student ID even if an ID was sent in the form.
+    try:
+        joined = join_waitlist(equipment_id, current_user()["id"])
+    except EquipmentNotFound:
+        abort(404)
+    except WaitlistError as exc:
+        flash(str(exc), "error")
+    except DatabaseError:
+        current_app.logger.exception("Could not join equipment waitlist")
+        flash("Could not join the waitlist. Please try again.", "error")
+    else:
+        if joined:
+            flash("You joined the waitlist.", "success")
+        else:
+            flash("You are already on this waitlist.", "info")
+
+    return redirect(url_for("site.equipment_details", equipment_id=equipment_id), code=303)
 
 
 # ---------------------------------------------------------------------------

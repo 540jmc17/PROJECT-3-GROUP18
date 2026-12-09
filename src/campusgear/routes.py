@@ -26,6 +26,8 @@ Creation Date: 11/6/26.
 Revisions:
     December 6, 2026: Jake Crawford and John Pannell added Requirement 27 (equipment details and history) with
     OpenAI Codex assistance.
+    December 9, 2026: Req 36 waitlist status implemented by Pranav Reddy,
+    with assistance from OpenAI Codex.
 Reviewed by: Jake Crawford and John Pannell.
 Documentation Author: Jake Crawford and John Pannell.
 External Sources / Attribution: Flask documentation - Blueprints and Application Routing.
@@ -51,6 +53,8 @@ from .business_logic.equipment_management import (
     AVAILABILITY_FILTERS, get_equipment, get_equipment_history, search_catalog,
 )
 from .business_logic.user_access import current_user
+from .business_logic.waitlist_management import is_on_waitlist
+from .config import ROLE_STUDENT
 
 # Create a Blueprint named "site" to group our website routes.
 # This Blueprint is registered in __init__.py.
@@ -94,11 +98,16 @@ def equipment_details(equipment_id):
     item = get_equipment(equipment_id)
     if item is None:
         abort(404)
+    viewer = current_user()
+    on_waitlist = False
+    if viewer and viewer["role"] == ROLE_STUDENT:
+        on_waitlist = is_on_waitlist(equipment_id, viewer["id"])
+
     # Pass the authenticated viewer to the business layer so it can filter history.
     # Only the records permitted for that viewer are sent to the template.
     return render_template(
         "equipment_details.html", active_page="catalog", item=item,
-        history=get_equipment_history(equipment_id, current_user()), error=None,
+        history=get_equipment_history(equipment_id, viewer), on_waitlist=on_waitlist, error=None,
     )
 
 # About Page Route

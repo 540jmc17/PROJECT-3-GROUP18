@@ -7,6 +7,8 @@ Inputs: item, history already filtered by the business layer, error,
 Outputs: Equipment details, authorized activity records, and staff-only actions.
 Implementation authors: Jake Crawford and John Pannell with substantial assistance from OpenAI Codex.
 Creation Date: December 6, 2026
+Revisions: December 9, 2026: Req 36 implemented by Pranav Reddy,
+    with assistance from OpenAI Codex.
 Reviewed by: Jake Crawford and John Pannell
 External Sources / Attribution: Uses standard HTML and Jinja.
 Code Origin: Newly written for EECS 581 Project 3, Requirement 17/20.
@@ -73,8 +75,18 @@ Code Origin: Newly written for EECS 581 Project 3, Requirement 17/20.
           </button>
         </form>
       {% endif %}
-    {% elif current_user and current_user.role == 'student' and item.status == 'available' %}
-      <a class="button button-primary" href="{{ url_for('student.reserve_equipment', equipment_id=item.id) }}">Reserve equipment</a>
+    {% elif current_user and current_user.role == 'student' %}
+      {% if on_waitlist %}
+        <p class="alert alert-info">You are on this waitlist.</p>
+      {% endif %}
+      {% if item.status == 'available' %}
+        <a class="button button-primary" href="{{ url_for('student.reserve_equipment', equipment_id=item.id) }}">Reserve equipment</a>
+      {% elif not on_waitlist %}
+        <form method="post" action="{{ url_for('student.join_equipment_waitlist', equipment_id=item.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="button button-primary">Join waitlist</button>
+        </form>
+      {% endif %}
     {% endif %}
 
     <h2>Equipment history</h2>

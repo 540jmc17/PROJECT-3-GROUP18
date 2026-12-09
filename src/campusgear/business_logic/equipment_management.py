@@ -21,6 +21,8 @@ Revisions:
         (equipment repair availability), Requirement 20 (equipment information
         editing), and Requirement 27 (equipment details and history) with
         OpenAI Codex assistance.
+    December 9, 2026: Req 37 repair-release alerts implemented by Pranav Reddy,
+        with assistance from OpenAI Codex.
 Reviewed by: Ahmed Gharib.
 Documentation Author: Ahmed Gharib, with assistance from Claude.
 External Sources / Attribution: Created with assistance from Claude (Anthropic). Uses standard Flask, Jinja, and SQLite functionality.
@@ -38,6 +40,7 @@ import sqlite3
 from flask import current_app
 
 from ..db import get_record, insert_record, list_equipment, transaction
+from .message_notification import notify_waitlisted_students
 
 REQUIRED_FIELDS = ("name", "category", "description", "asset_id")
 MAX_LENGTH = 200
@@ -247,6 +250,8 @@ def set_repair_status(equipment_id, status):
                     "Update the equipment condition after repair before marking it available.")
         connection.execute("UPDATE equipment SET status = ? WHERE id = ?",
                            (status, equipment_id))
+        if status == "available":
+            notify_waitlisted_students(connection, equipment_id)
         saved = get_record(connection, "equipment", equipment_id)
     return saved
 

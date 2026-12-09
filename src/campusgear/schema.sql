@@ -1,9 +1,9 @@
 /*
  * Module Name: schema.sql
- * Description: Defines the users, equipment, reservations, and loans tables.
+ * Description: Defines the CampusGear tables and their relationships.
  *
  * Inputs: SQLite schema initialization and subsequent record writes.
- * Outputs: Four tables with required fields and relationship constraints.
+ * Outputs: Tables with required fields and relationship constraints.
  *
  * Implementation authors: Pranav Reddy and Cameren Green, with Codex drafting assistance.
  * Creation Date: November 3, 2026.
@@ -17,9 +17,11 @@
  *   December 2, 2026: Nathanael Getahun and Zema Samuel added the
  *   damage_reports table for Requirement 22, with code-drafting assistance
  *   from Claude (Anthropic). Existing tables are unchanged.
+ *   December 9, 2026: Reqs 36 and 37 tables added by Pranav Reddy, with
+ *   assistance from OpenAI Codex.
  *
  * Preconditions: Run by db.initialize() on a SQLite connection.
- * Postconditions: All five tables exist; existing tables and rows are kept.
+ * Postconditions: The tables exist and existing records are kept.
  * Errors: SQLite raises an error if a statement fails; later writes that break
  *   a constraint raise sqlite3.IntegrityError.
  *
@@ -159,3 +161,23 @@ CREATE TABLE IF NOT EXISTS repair_tickets (
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     updated_at TEXT
 );
+
+-- Requirement 36: Each student can be on an item's waitlist once.
+CREATE TABLE IF NOT EXISTS equipment_waitlist (
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE RESTRICT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    PRIMARY KEY (equipment_id, user_id)
+);
+
+-- Requirement 37: Save alerts so students can read them after signing in.
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    equipment_id INTEGER REFERENCES equipment(id) ON DELETE RESTRICT,
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS notifications_by_user
+    ON notifications (user_id, id);

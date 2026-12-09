@@ -35,6 +35,8 @@ Revisions:
     December 3, 2026: an extension now also moves the linked reservation's
     return date (Requirement 28), drafted by Claude (Anthropic) for Zema Samuel.
     December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
+    December 9, 2026: Req 37 return alerts implemented by Pranav Reddy,
+    with assistance from OpenAI Codex.
 Review Status:
     Pranav Reddy reviewed the original staff implementation.
     Req 23 reviewed by Pranav Reddy.
@@ -75,6 +77,7 @@ from flask import current_app
 
 from ..config import ROLE_STUDENT
 from ..db import get_record, insert_record, transaction
+from .message_notification import notify_waitlisted_students
 from .reservation_management import reservation_today
 
 
@@ -274,7 +277,7 @@ def return_equipment(form):
         # Join the equipment so the confirmation names the item on the saved loan.
         loan = connection.execute("""
             SELECT l.id, l.equipment_id, l.reservation_id, l.checkout_date,
-                   e.name AS equipment_name, e.asset_id
+                   e.name AS equipment_name, e.asset_id, e.status AS equipment_status
             FROM loans AS l
             JOIN equipment AS e ON e.id = l.equipment_id
             WHERE l.id = ? AND l.status = 'checked_out' AND l.actual_return_date IS NULL
@@ -288,14 +291,17 @@ def return_equipment(form):
             UPDATE loans SET actual_return_date = ?, status = 'returned' WHERE id = ?
         """, (return_date, loan["id"]))
         # Derive the equipment from the saved loan, never from a submitted item ID.
+        new_status = RETURN_CONDITIONS[condition]
         connection.execute("UPDATE equipment SET condition = ?, status = ? WHERE id = ?",
-                           (condition, RETURN_CONDITIONS[condition], loan["equipment_id"]))
+                           (condition, new_status, loan["equipment_id"]))
         # Complete a checked-out reservation when its linked loan is returned.
         if loan["reservation_id"] is not None:
             connection.execute("""
                 UPDATE reservations SET status = 'completed'
                 WHERE id = ? AND status = 'checked_out'
             """, (loan["reservation_id"],))
+        if new_status == "available" and loan["equipment_status"] != "available":
+            notify_waitlisted_students(connection, loan["equipment_id"])
 
     # Requirement 29: reaching this line means the transaction committed, so
     # the caller can safely confirm the return. A failure above raises instead.

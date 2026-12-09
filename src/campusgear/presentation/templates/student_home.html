@@ -28,6 +28,8 @@ Revisions:
     December 2, 2026: Nathanael Getahun and Zema Samuel added the Requirement 22
     damage report link with Claude (Anthropic) assistance.
     December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
+    December 9, 2026: Req 37 implemented by Pranav Reddy,
+    with assistance from OpenAI Codex.
 Review Status:
     Pranav Reddy and Cameren Green reviewed the original Requirement 7 menu changes.
 Documentation Attribution:
@@ -61,6 +63,16 @@ Errors:
 </section>
 <section class="section">
   <div class="shell">
+    {% if notifications %}
+      <section class="alert alert-info" id="student-notifications" aria-labelledby="notifications-title">
+        <h2 id="notifications-title">Your notifications</h2>
+        <ul>
+          {% for notification in notifications %}
+            <li>{{ notification.message }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
     {% if overdue_loans %}
       <section class="alert alert-info" id="overdue-notices" aria-labelledby="overdue-title">
         <h2 id="overdue-title">Your overdue equipment</h2>
