@@ -1,0 +1,119 @@
+{#
+Module Name: maintenance_history.html
+Description:
+    Staff maintenance-history page (Requirement 33). Staff choose an
+    equipment item and see every repair ticket saved for it, newest first,
+    with the repair description, recorded status, completion date when the
+    repair is completed, staff notes, and any linked damage report.
+Inputs:
+    equipment: every registered item for the selector.
+    selected: the equipment_id from the URL, or an empty string.
+    item: the selected equipment record, or None.
+    tickets: the selected item's repair tickets with campus dates.
+    statuses: ticket status keys mapped to display labels.
+Outputs:
+    An equipment selector and, for a chosen item, its maintenance history
+    or a message that no maintenance has been recorded.
+Implementation Authors:
+    Karim Lakhani and Ahmed Gharib, with code-drafting assistance from
+    Claude (Anthropic).
+Creation Date:
+    December 11, 2026.
+Revisions:
+    None.
+External Sources / AI Attribution:
+    Drafted with Claude (Anthropic). Uses HTML, Jinja2, and Flask url_for().
+    Layout follows repair_tickets.html (Requirement 19).
+Code Origin:
+    Newly written for EECS 581 Project 3, Sprint 4, Requirement 33.
+Preconditions:
+    The staff.maintenance_history route authorizes a staff account and
+    supplies the variables listed under Inputs.
+Postconditions:
+    Displays saved ticket records only; the page never changes any record.
+Errors:
+    An unknown item shows a not-found message (the route returns 404).
+    Jinja2 autoescaping protects interpolated values.
+#}
+{% extends "base.html" %}
+{% block title %}Maintenance history{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="shell">
+    <span class="eyebrow">CampusGear / Staff</span>
+    <h1>Maintenance history{% if item %}: {{ item.name }}{% endif %}</h1>
+    <p>Review the repair work recorded for an equipment item.</p>
+  </div>
+</section>
+<section class="section">
+  <div class="shell">
+    {# EQUIPMENT SELECTOR: a GET form so each history has its own URL. #}
+    <form class="catalog-filters" method="get" action="{{ url_for('staff.maintenance_history') }}">
+      <div class="form-field">
+        <label for="history-equipment">Equipment</label>
+        <select id="history-equipment" name="equipment_id" required>
+          <option value="">Select an item</option>
+          {% for option in equipment %}
+            <option value="{{ option.id }}" {% if selected == option.id|string %}selected{% endif %}>{{ option.name }} ({{ option.asset_id }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button class="button button-primary" type="submit">View history</button>
+      </div>
+    </form>
+
+    {% if selected and not item %}
+      <p class="alert alert-error" role="alert">That equipment item does not exist.</p>
+    {% elif item %}
+      <p>{{ item.name }} ({{ item.asset_id }}) · current status: {{ item.status|replace('_', ' ') }}</p>
+      {# HISTORY: only this item's saved tickets, newest first. #}
+      {% if tickets %}
+        <div class="table-scroll">
+        <table class="data-table ticket-table">
+          <thead>
+            <tr>
+              <th scope="col">Ticket</th>
+              <th scope="col">Repair description</th>
+              <th scope="col">Status</th>
+              <th scope="col">Completed</th>
+              <th scope="col">Staff notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ticket in tickets %}
+              <tr>
+                <td>
+                  #{{ ticket.id }}<br>
+                  <small>Opened <time datetime="{{ ticket.created_at }}">{{ ticket.submitted_on }}</time> by {{ ticket.creator_name }}</small>
+                  {% if ticket.damage_report_id %}<br><small>From damage report #{{ ticket.damage_report_id }}</small>{% endif %}
+                </td>
+                <td>{{ ticket.description }}</td>
+                <td><span class="status-badge ticket-{{ ticket.status }}">{{ statuses.get(ticket.status, ticket.status) }}</span></td>
+                <td>
+                  {% if ticket.completed_on %}
+                    <time datetime="{{ ticket.completed_at }}">{{ ticket.completed_on }}</time>
+                  {% else %}
+                    <small>Not completed</small>
+                  {% endif %}
+                </td>
+                <td>{% if ticket.staff_notes %}{{ ticket.staff_notes }}{% else %}<small>None</small>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      {% else %}
+        <div class="empty-state" role="status">
+          <span class="empty-icon" aria-hidden="true">CG</span>
+          <h2>No maintenance history</h2>
+          <p>No repair tickets have been recorded for this item.</p>
+        </div>
+      {% endif %}
+      <a class="button button-secondary" href="{{ url_for('site.equipment_details', equipment_id=item.id) }}">Equipment details</a>
+    {% endif %}
+    <a class="button button-secondary" href="{{ url_for('staff.repair_tickets') }}">Repair tickets</a>
+    <a class="button button-secondary" href="{{ url_for('staff.staff_home') }}">Back to staff home</a>
+  </div>
+</section>
+{% endblock %}

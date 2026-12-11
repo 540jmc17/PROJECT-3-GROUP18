@@ -8,14 +8,16 @@ Description:
     student borrowing history (Requirement 26), the details used in the
     staff return confirmation message (Requirement 29), and staff extension
     of an active loan's expected return date when no other reservation for
-    the same item conflicts (Requirement 28).
+    the same item conflicts (Requirement 28), and in-website return
+    reminders for loans that are due soon or overdue (Requirement 30).
 Inputs:
     Checkout and return form fields, authenticated student IDs for loan
     retrieval, and the Flask application's DATABASE configuration value.
 Outputs:
     Staff form choices, saved loan records, updated equipment/reservation
     statuses, a student's active equipment loans ordered by due date, a
-    student's full borrowing history, and confirmation details for a return.
+    student's full borrowing history, confirmation details for a return, and
+    a student's return reminders with a due-soon or overdue label.
 Implementation Authors:
     Pranav Reddy: staff checkout and returns, with OpenAI Codex assistance.
     Jake Crawford and John Pannell: active-loan and due-date retrieval, with
@@ -37,6 +39,9 @@ Revisions:
     December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
     December 9, 2026: Req 37 return alerts implemented by Pranav Reddy,
     with assistance from OpenAI Codex.
+    December 11, 2026: Karim Lakhani and Ahmed Gharib added Requirement 30
+    (REMINDER_DAYS, describe_due_date, and get_return_reminders) with
+    code-drafting assistance from Claude (Anthropic).
 Review Status:
     Pranav Reddy reviewed the original staff implementation.
     Req 23 reviewed by Pranav Reddy.
@@ -62,8 +67,8 @@ Postconditions:
     date on an active loan whose extended period overlaps no outstanding
     reservation for the same item, and moves the linked reservation's return
     date later to match. Related writes commit or roll back
-    together. Active-loan and borrowing-history retrieval read records
-    without modifying them.
+    together. Active-loan, borrowing-history, and return-reminder retrieval
+    read records without modifying them.
 Errors:
     Invalid or ineligible checkouts raise CheckoutError. Invalid or ineligible
     returns raise ReturnError. Invalid, ineligible, or conflicting extensions
@@ -516,3 +521,69 @@ def extend_loan(form, *, today=None):
             "student_name": loan["student_name"], "old_due_date": loan["due_date"],
             "new_due_date": new_due_date}
 
+
+# ---------------------------------------------------------------------------
+# Requirement 30: Return reminders within the website
+# ---------------------------------------------------------------------------
+
+# Reminder period: a loan due within this many days (today included) is
+# "due soon". A loan due today is still current, matching Requirement 23.
+REMINDER_DAYS = 3
+
+
+def describe_due_date(due_date, today):
+    """Classify one active loan's expected return date for a reminder.
+
+    Args:
+        due_date (str): The loan's saved due date, YYYY-MM-DD.
+        today (date): The campus date from reservation_today().
+
+    Returns:
+        dict: kind ('overdue', 'due_soon', or None when no reminder is
+            needed), days (days until due; negative when overdue), and a
+            short label such as "Overdue by 2 days" or "Due tomorrow".
+    """
+    days = (date.fromisoformat(due_date) - today).days
+    if days < 0:
+        late = -days
+        return {"kind": "overdue", "days": days,
+                "label": f"Overdue by {late} day{'s' if late != 1 else ''}"}
+    if days <= REMINDER_DAYS:
+        label = {0: "Due today", 1: "Due tomorrow"}.get(days, f"Due in {days} days")
+        return {"kind": "due_soon", "days": days, "label": label}
+    return {"kind": None, "days": days, "label": ""}
+
+
+def get_return_reminders(student_id, *, today=None):
+    """Read the signed-in student's active loans that need a reminder.
+
+    Args:
+        student_id (int): The authenticated student's user ID. Only this
+            student's loans are read.
+        today (date, optional): The campus date. Defaults to
+            reservation_today(), the application's current-date convention.
+
+    Returns:
+        list[dict]: equipment_name, asset_id, due_date, kind, days, and label
+            for each active loan that is overdue or due within REMINDER_DAYS,
+            soonest due date first. Returned loans are never included, and
+            the current saved due date is used, so an extension updates the
+            reminder on the next page load.
+    """
+    if today is None:
+        today = reservation_today()
+    # Only loans due on or before the end of the reminder period are read.
+    last_day = date.fromordinal(today.toordinal() + REMINDER_DAYS).isoformat()
+    with transaction(current_app.config["DATABASE"]) as connection:
+        rows = connection.execute(
+            """
+            SELECT e.name AS equipment_name, e.asset_id, l.due_date
+            FROM loans AS l
+            JOIN equipment AS e ON e.id = l.equipment_id
+            WHERE l.user_id = ? AND l.status = 'checked_out'
+              AND l.actual_return_date IS NULL AND l.due_date <= ?
+            ORDER BY l.due_date, l.id
+            """,
+            (student_id, last_day),
+        ).fetchall()
+    return [{**dict(row), **describe_due_date(row["due_date"], today)} for row in rows]

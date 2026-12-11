@@ -5,6 +5,9 @@ Description:
     ticket for an equipment item, optionally linked to an open damage report
     (Requirement 22). The table lists every ticket, open tickets first, and
     gives each one a form to update its description, status, and notes.
+    A search and filter bar narrows the list by equipment and repair status
+    (Requirement 32), and each ticket links to its item's maintenance
+    history (Requirement 33).
 Inputs:
     tickets: every repair ticket with equipment, report, and staff names.
     statuses: ticket status keys mapped to display labels.
@@ -12,6 +15,8 @@ Inputs:
     reports: open damage reports for the optional report selector.
     form: submitted new-ticket values to redisplay after an error.
     error: the new-ticket error message, if any.
+    ticketed_equipment, filters, is_filtered, total_count: the Requirement 32
+    filter choices, current filter values, and the unfiltered ticket count.
 Outputs:
     A new-ticket form, a table of tickets with one update form per ticket,
     and confirmation or error messages after a create or update.
@@ -21,7 +26,9 @@ Implementation Authors:
 Creation Date:
     December 5, 2026.
 Revisions:
-    None.
+    December 11, 2026: Karim Lakhani and Ahmed Gharib added the ticket search
+    and filter bar, the no-matches message, the Clear link, and history links
+    (Requirements 32 and 33), with Claude (Anthropic) assistance.
 External Sources / AI Attribution:
     Drafted with Claude (Anthropic). Uses HTML, Jinja2, and Flask url_for().
     Layout follows staff_damage_reports.html (Requirement 22).
@@ -88,6 +95,45 @@ Errors:
       </form>
     </div>
 
+    {# SEARCH AND FILTERS (Requirement 32): a GET form so the filters stay in
+       the URL. Shown once any ticket exists. Clear returns to the full list. #}
+    {% if total_count %}
+      <h2>Find tickets</h2>
+      <form class="catalog-filters" method="get" action="{{ url_for('staff.repair_tickets') }}" role="search">
+        <div class="form-field">
+          <label for="ticket-search">Search equipment name or asset ID</label>
+          <input id="ticket-search" type="search" name="q" maxlength="100" value="{{ filters.q }}">
+        </div>
+        <div class="form-field">
+          <label for="ticket-filter-equipment">Equipment</label>
+          <select id="ticket-filter-equipment" name="equipment_id">
+            <option value="">All equipment</option>
+            {% for item in ticketed_equipment %}
+              <option value="{{ item.id }}" {% if filters.equipment_id == item.id|string %}selected{% endif %}>{{ item.name }} ({{ item.asset_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="ticket-filter-status">Repair status</label>
+          <select id="ticket-filter-status" name="status">
+            <option value="">Any status</option>
+            {% for key, label in statuses.items() %}
+              <option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button class="button button-primary" type="submit">Search</button>
+          {% if is_filtered %}
+            <a class="button button-secondary" href="{{ url_for('staff.repair_tickets') }}">Clear</a>
+          {% endif %}
+        </div>
+      </form>
+      {% if is_filtered and tickets %}
+        <p role="status">Showing {{ tickets|length }} of {{ total_count }} tickets.</p>
+      {% endif %}
+    {% endif %}
+
     {# TICKET LIST: open and in-progress tickets first, each with its own update form. #}
     {% if tickets %}
       <div class="table-scroll">
@@ -111,7 +157,9 @@ Errors:
               </td>
               <td>
                 {{ ticket.equipment_name }}<br><small>{{ ticket.asset_id }}</small><br>
-                <small>Item status: {{ ticket.equipment_status|replace('_', ' ') }}</small>
+                <small>Item status: {{ ticket.equipment_status|replace('_', ' ') }}</small><br>
+                {# Requirement 33: this item's full repair record. #}
+                <a href="{{ url_for('staff.maintenance_history', equipment_id=ticket.equipment_id) }}">Maintenance history</a>
               </td>
               <td>
                 {% if ticket.damage_report_id %}
@@ -123,6 +171,10 @@ Errors:
               <td>
                 <form class="report-form" method="post" action="{{ url_for('staff.update_repair_ticket_route', ticket_id=ticket.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  {# Requirement 32: return to the same filtered list after saving. #}
+                  {% for key, value in filters.items() if value %}
+                    <input type="hidden" name="filter_{{ key }}" value="{{ value }}">
+                  {% endfor %}
                   <div class="form-field">
                     <label for="ticket-desc-{{ ticket.id }}">Description</label>
                     <textarea id="ticket-desc-{{ ticket.id }}" name="description" maxlength="1000" required>{{ ticket.description }}</textarea>
@@ -139,6 +191,9 @@ Errors:
                     <label for="ticket-notes-{{ ticket.id }}">Staff notes</label>
                     <textarea id="ticket-notes-{{ ticket.id }}" name="staff_notes" maxlength="1000">{{ ticket.staff_notes }}</textarea>
                   </div>
+                  {% if ticket.completed_on %}
+                    <p class="report-meta">Completed on {{ ticket.completed_on }}.</p>
+                  {% endif %}
                   {% if ticket.updater_name %}
                     <p class="report-meta">Last updated by {{ ticket.updater_name }} on {{ ticket.updated_on }}.</p>
                   {% endif %}
@@ -149,6 +204,14 @@ Errors:
           {% endfor %}
         </tbody>
       </table>
+      </div>
+    {% elif is_filtered %}
+      {# Requirement 32: tickets exist, but none match the current choices. #}
+      <div class="empty-state" role="status">
+        <span class="empty-icon" aria-hidden="true">CG</span>
+        <h2>No matching tickets</h2>
+        <p>No repair tickets match your search and filters.</p>
+        <a class="button button-secondary" href="{{ url_for('staff.repair_tickets') }}">Clear search and filters</a>
       </div>
     {% else %}
       <div class="empty-state" role="status">

@@ -162,7 +162,11 @@ CREATE TABLE IF NOT EXISTS repair_tickets (
     updated_by INTEGER REFERENCES users(id) ON DELETE RESTRICT,
     -- Automatically record creation time in UTC; Z means UTC.
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    updated_at TEXT
+    updated_at TEXT,
+    -- Requirement 33 (December 11, 2026, Karim Lakhani and Ahmed Gharib):
+    -- when the ticket was marked completed, in UTC. NULL while not completed.
+    -- Databases created before this column are upgraded by db.initialize().
+    completed_at TEXT
 );
 
 -- Requirement 36: Each student can be on an item's waitlist once.

@@ -8,10 +8,14 @@ Description: Student Equipment Due Dates page of the Presentation Layer.
              is currently checked out. Requirement #16 (Display Equipment Due Dates).
 Programmer: Jake Crawford and John Pannell, with substantial code-drafting assistance from ChatGPT Pro-6.
 Dates: November 19, 2026
-Revisions: None
+Revisions: December 11, 2026: Karim Lakhani and Ahmed Gharib added the
+           Reminder column (Requirement 30), which labels each loan as
+           overdue, due today, due tomorrow, or due within the reminder
+           period, with code-drafting assistance from Claude (Anthropic).
 Preconditions: Rendered by the student presentation route for a signed-in
                student. The route passes the student's active loans through
-               the `loans` variable. The shared base.html template is available.
+               the `loans` variable; each loan carries a `reminder` with
+               kind and label (Requirement 30). The shared base.html template is available.
 Postconditions: Displays a table of the student's active equipment loans and
                 their expected return dates, or a message when no active loans
                 exist. Provides a link back to the student homepage.
@@ -38,6 +42,7 @@ Errors: Missing loan information or required loan fields may prevent the
             <th scope="col">Equipment</th>
             <th scope="col">Asset ID</th>
             <th scope="col">Expected return date</th>
+            <th scope="col">Reminder</th>
           </tr>
         </thead>
         <tbody>
@@ -46,6 +51,12 @@ Errors: Missing loan information or required loan fields may prevent the
               <td>{{ loan.equipment_name }}</td>
               <td>{{ loan.asset_id }}</td>
               <td><time datetime="{{ loan.due_date }}">{{ loan.due_date }}</time></td>
+              {# Requirement 30: overdue and due-soon loans get a labeled badge. #}
+              <td>
+                {% if loan.reminder.kind %}
+                  <span class="status-badge reminder-{{ loan.reminder.kind }}">{{ loan.reminder.label }}</span>
+                {% endif %}
+              </td>
             </tr>
           {% endfor %}
         </tbody>

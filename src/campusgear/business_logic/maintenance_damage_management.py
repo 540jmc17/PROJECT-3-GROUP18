@@ -15,6 +15,10 @@ Description:
     prompted it, and update the ticket's description, status, and notes.
     Tickets track the repair only; they do not change the equipment's
     status (marking an item unavailable while repaired is Requirement 17).
+
+    Staff can search and filter the ticket list by equipment and repair
+    status (Requirement 32) and view one item's maintenance history, with
+    each repair's description, status, and completion date (Requirement 33).
 Inputs:
     Authenticated student and staff IDs supplied by the Presentation Layer,
     damage-report form fields (equipment_id and description), staff update
@@ -43,7 +47,8 @@ External Sources / AI Attribution:
     Drafted with Claude (Anthropic). Uses Python, Flask, SQLite, and the
     project's db.py helpers (get_record, insert_record, and transaction).
 Code Origin:
-    Newly written for EECS 581 Project 3, Sprint 3, Requirements 22 and 19.
+    Newly written for EECS 581 Project 3, Sprint 3, Requirements 22 and 19;
+    extended in Sprint 4 for Requirements 32 and 33.
 Preconditions:
     A Flask application context is active and DATABASE identifies an
     initialized database that includes the damage_reports and
@@ -411,35 +416,92 @@ def create_repair_ticket(staff_id, form):
             "asset_id": equipment["asset_id"]}
 
 
-def get_repair_tickets():
-    """Retrieve every repair ticket for the staff management view.
+def _with_ticket_dates(rows):
+    """Return ticket rows as dictionaries with campus-date display fields.
+
+    Adds submitted_on and updated_on (from the damage-report helper) and
+    completed_on, which is None for tickets that are not completed.
+    """
+    tickets = _with_campus_dates(rows)
+    for ticket in tickets:
+        ticket["completed_on"] = _campus_date(ticket.get("completed_at"))
+    return tickets
+
+
+# Columns and joins shared by the ticket list and the maintenance history.
+TICKET_SELECT = """
+    SELECT t.id, t.equipment_id, t.damage_report_id, t.description,
+           t.status, t.staff_notes, t.created_at, t.updated_at, t.completed_at,
+           e.name AS equipment_name, e.asset_id,
+           e.status AS equipment_status,
+           d.description AS report_description,
+           c.name AS creator_name, u.name AS updater_name
+    FROM repair_tickets AS t
+    JOIN equipment AS e ON e.id = t.equipment_id
+    JOIN users AS c ON c.id = t.created_by
+    LEFT JOIN damage_reports AS d ON d.id = t.damage_report_id
+    LEFT JOIN users AS u ON u.id = t.updated_by
+"""
+
+# Long search text cannot match a name or asset ID, so cap it before querying.
+MAX_TICKET_SEARCH_LENGTH = 100
+
+
+def get_repair_tickets(search="", equipment_id="", status=""):
+    """Retrieve repair tickets for the staff list, optionally filtered.
+
+    Args:
+        search (str): Requirement 32. Part of an equipment name or asset ID;
+            matching ignores capitalization. Empty means any item.
+        equipment_id (str or int): Requirement 32. Keep only this item's
+            tickets. Empty means any item.
+        status (str): Requirement 32. A TICKET_STATUSES key. Empty or unknown
+            values mean any status.
 
     Returns:
-        list[dict]: Rows containing the ticket fields, the item's name, asset
-            ID, and current status, the linked report's description (if any),
-            the names of the staff who opened and last updated the ticket,
-            and the campus dates submitted_on and updated_on. Open and
-            in-progress tickets are listed before closed ones, newest first.
+        list[dict]: Matching tickets with item, report, and staff details plus
+            submitted_on, updated_on, and completed_on campus dates. Open and
+            in-progress tickets come first, newest first. Filters only narrow
+            the saved records; nothing is modified.
+    """
+    search = (search or "").strip()[:MAX_TICKET_SEARCH_LENGTH]
+    # Fixed SQL pieces only; user values go into bound parameters.
+    conditions, parameters = [], []
+    if search:
+        pattern = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        conditions.append("(e.name LIKE ? ESCAPE '\\' OR e.asset_id LIKE ? ESCAPE '\\')")
+        parameters += [pattern, pattern]
+    if str(equipment_id or "").strip():
+        conditions.append("t.equipment_id = ?")
+        parameters.append(str(equipment_id).strip())
+    if status in TICKET_STATUSES:
+        conditions.append("t.status = ?")
+        parameters.append(status)
+
+    sql = TICKET_SELECT
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
+    sql += " ORDER BY t.status IN ('completed', 'cancelled'), t.created_at DESC, t.id DESC"
+    with transaction(current_app.config["DATABASE"]) as connection:
+        rows = connection.execute(sql, parameters).fetchall()
+    return _with_ticket_dates(rows)
+
+
+def ticketed_equipment():
+    """Return the items that have at least one repair ticket, for the filter.
+
+    Returns:
+        list: SQLite rows with id, name, and asset_id, ordered by name.
     """
     with transaction(current_app.config["DATABASE"]) as connection:
-        rows = connection.execute(
+        return connection.execute(
             """
-            SELECT t.id, t.equipment_id, t.damage_report_id, t.description,
-                   t.status, t.staff_notes, t.created_at, t.updated_at,
-                   e.name AS equipment_name, e.asset_id,
-                   e.status AS equipment_status,
-                   d.description AS report_description,
-                   c.name AS creator_name, u.name AS updater_name
-            FROM repair_tickets AS t
-            JOIN equipment AS e ON e.id = t.equipment_id
-            JOIN users AS c ON c.id = t.created_by
-            LEFT JOIN damage_reports AS d ON d.id = t.damage_report_id
-            LEFT JOIN users AS u ON u.id = t.updated_by
-            ORDER BY t.status IN ('completed', 'cancelled'), t.created_at DESC, t.id DESC
+            SELECT DISTINCT e.id, e.name, e.asset_id
+            FROM equipment AS e
+            JOIN repair_tickets AS t ON t.equipment_id = e.id
+            ORDER BY e.name, e.id
             """
         ).fetchall()
-    # Reuse the damage-report date helper so both pages show campus dates.
-    return _with_campus_dates(rows)
 
 
 def update_repair_ticket(staff_id, ticket_id, form):
@@ -485,11 +547,48 @@ def update_repair_ticket(staff_id, ticket_id, form):
             """
             UPDATE repair_tickets
             SET description = ?, status = ?, staff_notes = ?, updated_by = ?,
-                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+                -- Requirement 33: stamp the completion time when a ticket
+                -- becomes completed, keep it while it stays completed, and
+                -- clear it if the ticket is reopened or cancelled.
+                completed_at = CASE
+                    WHEN ? <> 'completed' THEN NULL
+                    WHEN status = 'completed' AND completed_at IS NOT NULL THEN completed_at
+                    ELSE strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                END
             WHERE id = ?
             """,
-            (description, status, notes, staff["id"], ticket["id"]),
+            (description, status, notes, staff["id"], status, ticket["id"]),
         )
 
     return {"equipment_name": ticket["equipment_name"],
             "status_label": TICKET_STATUSES[status]}
+
+
+# ---------------------------------------------------------------------------
+# Requirement 33: Equipment maintenance history
+# ---------------------------------------------------------------------------
+
+def get_maintenance_history(equipment_id):
+    """Retrieve one item and every repair ticket ever opened for it.
+
+    Args:
+        equipment_id (str or int): The selected item, from the URL.
+
+    Returns:
+        tuple: (item, tickets). item is the equipment dictionary, or None if
+            the item does not exist. tickets lists only this item's saved
+            tickets, newest first, with descriptions, statuses, staff notes,
+            linked reports, and the campus dates submitted_on, updated_on,
+            and completed_on (None when the repair is not completed).
+            Nothing is modified.
+    """
+    with transaction(current_app.config["DATABASE"]) as connection:
+        item = get_record(connection, "equipment", equipment_id)
+        if item is None:
+            return None, []
+        rows = connection.execute(
+            TICKET_SELECT + " WHERE t.equipment_id = ? ORDER BY t.created_at DESC, t.id DESC",
+            (item["id"],),
+        ).fetchall()
+    return item, _with_ticket_dates(rows)

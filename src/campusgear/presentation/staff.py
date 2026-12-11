@@ -7,8 +7,9 @@ Description:
     (Requirements 11 and 12), equipment returns (Requirement 13), the
     on-screen return confirmation (Requirement 29), damage-report management
     (Requirement 22), the equipment dashboard (Requirement 24), loan
-    return-date extensions (Requirement 28), and repair-ticket creation and
-    management (Requirement 19).
+    return-date extensions (Requirement 28), repair-ticket creation and
+    management (Requirement 19), repair-ticket search and filters
+    (Requirement 32), and equipment maintenance history (Requirement 33).
 
     Staff-role decorators protect every route (Requirement 6). POST handlers
     validate CSRF tokens before delegating writes to the business layer.
@@ -30,7 +31,9 @@ Implementation Authors:
     Nathanael Getahun and Zema Samuel: damage-report management, dashboard,
     and loan extensions (Requirements 22, 24, and 28), with substantial
     code-drafting assistance from Claude (Anthropic).
-    Karim Lakhani and Ahmed Gharib: repair tickets (Requirement 19), with
+    Karim Lakhani and Ahmed Gharib: repair tickets (Requirement 19), ticket
+    search and filters (Requirement 32), and maintenance history
+    (Requirement 33), with
     code-drafting assistance from Claude (Anthropic).
 Creation Date:
     November 7, 2026: original staff interface.
@@ -54,6 +57,9 @@ Revisions:
     routes and alerts, with Claude (Anthropic) assistance.
     December 10, 2026: Jake Crawford and John Pannell added Requirements 31 and 34
     for staff equipment dashboard and monthly activity with OpenAI Codex assistance.
+    December 11, 2026: Karim Lakhani and Ahmed Gharib added repair-ticket
+    filters (Requirement 32) and the maintenance-history route
+    (Requirement 33) with Claude (Anthropic) assistance.
 Review Status:
     Ahmed Gharib reviewed equipment registration; Pranav Reddy reviewed checkout.
 Documentation Attribution:
@@ -99,8 +105,9 @@ from ..business_logic.loan_management import (
 )
 from ..business_logic.maintenance_damage_management import (
     DamageReportError, REPORT_STATUSES, RepairTicketError, TICKET_STATUSES,
-    create_repair_ticket, get_all_damage_reports, get_repair_tickets,
-    repair_ticket_options, update_damage_report, update_repair_ticket,
+    create_repair_ticket, get_all_damage_reports, get_maintenance_history,
+    get_repair_tickets, repair_ticket_options, ticketed_equipment,
+    update_damage_report, update_repair_ticket,
 )
 from ..business_logic.message_notification import get_question_notifications
 from ..business_logic.question_management import (
@@ -395,6 +402,21 @@ def extend_loan_route():
 # Requirement 19: Staff repair tickets
 # ---------------------------------------------------------------------------
 
+# Requirement 32: query-string names for the ticket search and filters.
+TICKET_FILTER_KEYS = ("q", "equipment_id", "status")
+
+
+def _ticket_filters(source):
+    """Return the ticket search and filter values from a request mapping."""
+    return {key: (source.get(key) or "").strip() for key in TICKET_FILTER_KEYS}
+
+
+def _repair_tickets_url(filters):
+    """Return the ticket-list URL, keeping any non-empty filters (Req 32)."""
+    return url_for("staff.repair_tickets",
+                   **{key: value for key, value in filters.items() if value})
+
+
 def _render_repair_tickets(form=None, error=None):
     """Render the repair-ticket page with fresh choices and the ticket list.
 
@@ -407,9 +429,18 @@ def _render_repair_tickets(form=None, error=None):
         tuple: The rendered page and HTTP 400 after an error, otherwise 200.
     """
     equipment, reports = repair_ticket_options()
+    # Requirement 32: filters come from the URL so they survive a refresh.
+    filters = _ticket_filters(request.args)
+    tickets = get_repair_tickets(search=filters["q"], equipment_id=filters["equipment_id"],
+                                 status=filters["status"])
+    is_filtered = any(filters.values())
+    total_count = len(get_repair_tickets()) if is_filtered else len(tickets)
     page = render_template("repair_tickets.html", active_page="staff",
-                           tickets=get_repair_tickets(), statuses=TICKET_STATUSES,
+                           tickets=tickets, statuses=TICKET_STATUSES,
                            equipment=equipment, reports=reports,
+                           ticketed_equipment=ticketed_equipment(),
+                           filters=filters, is_filtered=is_filtered,
+                           total_count=total_count,
                            form=form or {}, error=error)
     return page, 400 if error else 200
 
@@ -417,7 +448,7 @@ def _render_repair_tickets(form=None, error=None):
 @staff_bp.get("/staff/repair-tickets")
 @role_required(ROLE_STAFF)
 def repair_tickets():
-    """Render the new-ticket form and every repair ticket with its controls."""
+    """Render the new-ticket form and the (optionally filtered) ticket list."""
     return _render_repair_tickets()
 
 
@@ -460,7 +491,34 @@ def update_repair_ticket_route(ticket_id):
     else:
         flash(f"Repair ticket #{ticket_id} for {saved['equipment_name']} saved as "
               f"{saved['status_label']}.", "success")
-    return redirect(url_for("staff.repair_tickets"), code=303)
+    # Requirement 32: return to the same filtered list. Hidden fields carry
+    # the filters; only the known filter names are copied into the URL.
+    filters = _ticket_filters({key: request.form.get(f"filter_{key}") for key in TICKET_FILTER_KEYS})
+    return redirect(_repair_tickets_url(filters), code=303)
+
+
+# ---------------------------------------------------------------------------
+# Requirement 33: Equipment maintenance history
+# ---------------------------------------------------------------------------
+
+@staff_bp.get("/staff/maintenance-history")
+@role_required(ROLE_STAFF)
+def maintenance_history():
+    """Show an equipment selector and, once chosen, that item's repair history.
+
+    The item comes from the equipment_id query value, so links from the
+    ticket list and the equipment details page open a specific history.
+
+    Returns:
+        tuple: The rendered page, with 404 when the chosen item does not exist.
+    """
+    equipment, _ = repair_ticket_options()
+    selected = (request.args.get("equipment_id") or "").strip()
+    item, tickets = get_maintenance_history(selected) if selected else (None, [])
+    page = render_template("maintenance_history.html", active_page="staff",
+                           equipment=equipment, selected=selected, item=item,
+                           tickets=tickets, statuses=TICKET_STATUSES)
+    return page, 404 if selected and item is None else 200
 
 
 # ---------------------------------------------------------------------------

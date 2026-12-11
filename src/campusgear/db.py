@@ -21,6 +21,9 @@ fields (Requirement 19), with Claude (Anthropic) assistance.
 December 9, 2026: Zema Samuel added the student_questions and
 question_notifications fields (Requirements 38-40), with Claude (Anthropic)
 assistance.
+December 11, 2026: Karim Lakhani and Ahmed Gharib added repair_tickets
+completed_at (Requirement 33) and a column upgrade in initialize() so existing
+databases gain it without losing records, with Claude (Anthropic) assistance.
 Preconditions: The database path is writable and schema.sql sits beside this file.
 Postconditions: Each transaction commits or rolls back, then closes.
 Errors: Unknown tables or fields raise ValueError; sqlite3 errors propagate.
@@ -45,7 +48,8 @@ FIELDS = {
                        'staff_notes', 'reviewed_by', 'updated_at'},
     # Requirement 19 (December 5, 2026): staff repair tickets.
     'repair_tickets': {'equipment_id', 'damage_report_id', 'description', 'status',
-                       'staff_notes', 'created_by', 'updated_by', 'updated_at'},
+                       'staff_notes', 'created_by', 'updated_by', 'updated_at',
+                       'completed_at'},
     # Requirements 38-40 (December 9, 2026): student questions and their alerts.
     'student_questions': {'user_id', 'subject', 'body', 'response',
                           'responded_by', 'responded_at'},
@@ -70,10 +74,22 @@ def transaction(path=DEFAULT_PATH):
         connection.close()
 
 
+# Columns added after a table was first released. CREATE TABLE IF NOT EXISTS
+# skips existing tables, so initialize() adds any of these that are missing.
+# The table, column, and type values are fixed here, never user input.
+ADDED_COLUMNS = (
+    ('repair_tickets', 'completed_at', 'TEXT'),  # Requirement 33
+)
+
+
 def initialize(path=DEFAULT_PATH):
-    """Create missing tables without deleting existing records."""
+    """Create missing tables and add missing columns without deleting records."""
     with transaction(path) as connection:
         connection.executescript(Path(__file__).with_name('schema.sql').read_text())
+        for table, column, column_type in ADDED_COLUMNS:
+            existing = {row['name'] for row in connection.execute(f'PRAGMA table_info({table})')}
+            if column not in existing:
+                connection.execute(f'ALTER TABLE {table} ADD COLUMN {column} {column_type}')
 
 
 def _validate(table, fields=()):

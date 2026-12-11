@@ -5,19 +5,20 @@ Description:
     cards for inventory, equipment registration (Requirement 2), reservation
     viewing (Requirement 10), checkout (Requirements 11 and 12), equipment
     returns (Requirement 13), the equipment dashboard (Requirement 24),
-    damage reports (Requirement 22), loan extensions (Requirement 28), and
-    repair tickets (Requirement 19).
+    damage reports (Requirement 22), loan extensions (Requirement 28),
+    repair tickets (Requirement 19), and maintenance history (Requirement 33).
     These cards form the staff menu (Requirement 7).
 Inputs:
     The authenticated staff member supplied as user by presentation/staff.py.
     The template uses user.name for the greeting.
 Outputs:
-    A staff greeting and nine numbered navigation cards with distinct destinations.
+    A staff greeting and eleven numbered navigation cards with distinct destinations.
 Implementation Authors:
     Zema Samuel: original staff interface.
     Ahmed Gharib: equipment registration link, with Claude (Anthropic) assistance.
     Pranav Reddy: checkout link.
-    Karim Lakhani and Ahmed Gharib: repair-ticket link, with Claude (Anthropic) assistance.
+    Karim Lakhani and Ahmed Gharib: repair-ticket and maintenance-history links,
+    with Claude (Anthropic) assistance.
 Creation Date:
     November 7, 2026: original staff interface.
 Revisions:
@@ -31,6 +32,8 @@ Revisions:
     December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
     December 5, 2026: Karim Lakhani and Ahmed Gharib added the repair-ticket
     card (Requirement 19) with Claude (Anthropic) assistance.
+    December 11, 2026: Karim Lakhani and Ahmed Gharib added the
+    maintenance-history card (Requirement 33) with Claude (Anthropic) assistance.
 Review Status:
     Ahmed Gharib reviewed the registration link; Pranav Reddy reviewed checkout.
     December 9, 2026: Zema Samuel added the question card and question
@@ -168,6 +171,14 @@ Errors:
         <h3>Student questions</h3>
         <p>Read questions from students and send responses.</p>
         <span class="feature-link">Answer questions <span aria-hidden="true">&rarr;</span></span>
+      </a>
+
+      {# Requirement 33: review the repairs recorded for one equipment item. #}
+      <a class="feature-card" href="{{ url_for('staff.maintenance_history') }}">
+        <span class="feature-icon" aria-hidden="true">11</span>
+        <h3>Maintenance history</h3>
+        <p>Review past repairs, statuses, and completion dates for an item.</p>
+        <span class="feature-link">View history <span aria-hidden="true">&rarr;</span></span>
       </a>
     </div>
   </div>

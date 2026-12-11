@@ -3,7 +3,8 @@ Module Name: student.py
 Description:
     Student Interface of CampusGear's Presentation Layer. Defines the student
     landing page (Requirement 7), private records page (Requirement 6), active
-    loans page (Requirement 16), borrowing history page (Requirement 26), and
+    loans page (Requirement 16) with return reminders (Requirement 30),
+    borrowing history page (Requirement 26), and
     reservation forms, list, and cancellation action (Requirements 8, 9, 10,
     15, and 25), and the damage-report form and list (Requirement 22).
 
@@ -23,8 +24,9 @@ Implementation Authors:
     Zema Samuel: original student interface and reservation list/form routes.
     Jake Crawford and John Pannell: catalog reservation form, active loans,
     and reservation confirmation workflow.
-    Karim Lakhani and Ahmed Gharib: borrowing history page (Requirement 26),
-    with Claude (Anthropic) code-drafting assistance.
+    Karim Lakhani and Ahmed Gharib: borrowing history page (Requirement 26)
+    and return reminders (Requirement 30), with Claude (Anthropic)
+    code-drafting assistance.
     Nathanael Getahun and Zema Samuel: damage-report page (Requirement 22),
     with substantial code-drafting assistance from Claude (Anthropic).
 Creation Date:
@@ -44,6 +46,8 @@ Revisions:
     with assistance from OpenAI Codex.
     December 10, 2026: added the Requirement 35 equipment help route by Jake Crawford
     and John Pannell with OpenAI Codex code-drafting assistance.
+    December 11, 2026: Karim Lakhani and Ahmed Gharib added Requirement 30
+    return reminders to the student home and due dates pages.
 Review Status:
     Zema Samuel reviewed his original branch implementation.
     December 9, 2026: Zema Samuel added the Requirement 38-40 question
@@ -80,7 +84,8 @@ from flask import (
 
 from ..business_logic.equipment_management import EquipmentNotFound
 from ..business_logic.loan_management import (
-    get_active_loans, get_borrowing_history, get_overdue_loans,
+    describe_due_date, get_active_loans, get_borrowing_history, get_overdue_loans,
+    get_return_reminders,
 )
 from ..business_logic.maintenance_damage_management import (
     DamageReportError, REPORT_STATUSES, get_student_damage_reports,
@@ -120,9 +125,14 @@ def student_home():
     user = current_user()
     # Use the signed-in student's ID to keep loan notices private.
     overdue_loans = get_overdue_loans(student_id=user["id"])
+    # Requirement 30: overdue loans already appear in the Requirement 23
+    # notice, so the home page reminder lists only loans that are due soon.
+    due_soon = [reminder for reminder in get_return_reminders(user["id"])
+                if reminder["kind"] == "due_soon"]
     notifications = get_notifications(user["id"])
     return render_template("student_home.html", active_page="student", user=user,
-                           overdue_loans=overdue_loans, notifications=notifications,
+                           overdue_loans=overdue_loans, due_soon=due_soon,
+                           notifications=notifications,
                            question_notifications=get_question_notifications(user["id"]))
 
 
@@ -196,7 +206,11 @@ def join_equipment_waitlist(equipment_id):
 def active_loans():
     """Render active equipment loans and due dates for the signed-in student."""
     # Use the authenticated ID so a URL or form cannot select another borrower.
-    loans = get_active_loans(current_user()["id"])
+    # Requirement 30: label each loan as overdue or due soon using the campus
+    # date, so the reminder always follows the loan's saved due date.
+    today = reservation_today()
+    loans = [{**dict(loan), "reminder": describe_due_date(loan["due_date"], today)}
+             for loan in get_active_loans(current_user()["id"])]
     return render_template("active_loans.html", active_page="student", loans=loans)
 
 

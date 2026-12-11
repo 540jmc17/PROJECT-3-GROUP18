@@ -5,16 +5,19 @@ Description:
     (Requirement 6), reservation management (Requirements 10 and 15), active
     loan due dates (Requirement 16), borrowing history (Requirement 26),
     damage reports (Requirement 22), and the equipment catalog. These cards
-    form the student's navigation menu (Requirement 7).
+    form the student's navigation menu (Requirement 7). A return reminder
+    lists loans due within the reminder period (Requirement 30); overdue
+    loans appear in the Requirement 23 notice.
 Inputs:
     The authenticated student supplied as user by presentation/student.py.
     The template uses user.name for the greeting and user.id for the records link.
+    due_soon lists the student's own loans due soon (Requirement 30).
 Outputs:
     A student greeting and six navigation cards with distinct destinations.
 Implementation Authors:
     Zema Samuel: original student home template.
     Jake Crawford and John Pannell: equipment due dates link.
-    Karim Lakhani and Ahmed Gharib: borrowing history link.
+    Karim Lakhani and Ahmed Gharib: borrowing history link and return reminders.
     Nathanael Getahun and Zema Samuel: damage report link.
 Creation Date:
     November 7, 2026: original template.
@@ -30,6 +33,8 @@ Revisions:
     December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
     December 9, 2026: Req 37 implemented by Pranav Reddy,
     with assistance from OpenAI Codex.
+    December 11, 2026: Karim Lakhani and Ahmed Gharib added the Requirement 30
+    return reminder with Claude (Anthropic) assistance.
 Review Status:
     Pranav Reddy and Cameren Green reviewed the original Requirement 7 menu changes.
     December 9, 2026: Zema Samuel added the question card and question
@@ -95,6 +100,19 @@ Errors:
               <time datetime="{{ loan.due_date }}">{{ loan.due_date }}</time>.</li>
           {% endfor %}
         </ul>
+      </section>
+    {% endif %}
+    {% if due_soon %}
+      {# Requirement 30: the signed-in student's own loans due within the reminder period. #}
+      <section class="alert alert-info" id="return-reminders" aria-labelledby="reminders-title">
+        <h2 id="reminders-title">Return reminders</h2>
+        <ul>
+          {% for loan in due_soon %}
+            <li>{{ loan.label }}: {{ loan.equipment_name }} ({{ loan.asset_id }}), expected back
+              <time datetime="{{ loan.due_date }}">{{ loan.due_date }}</time>.</li>
+          {% endfor %}
+        </ul>
+        <a href="{{ url_for('student.active_loans') }}">See all due dates</a>
       </section>
     {% endif %}
     <div class="feature-grid">

@@ -469,3 +469,7 @@ h3 { font-size: 1.12rem; letter-spacing: -.015em; }
 .equipment-facts dt { font-weight: 700; }
 .equipment-facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .equipment-actions { margin: 24px 0; }
+/* Requirement 30 (Karim Lakhani and Ahmed Gharib, December 11, 2026):
+   return-reminder badges on the equipment due dates page. */
+.reminder-overdue { color: #8a1f1f; background: #fdeaea; }
+.reminder-due_soon { color: #7a4b00; background: #fff4dc; }
