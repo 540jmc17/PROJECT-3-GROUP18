@@ -30,6 +30,7 @@ Implementation Author: Jake Crawford and John Pannell, with substantial code-dra
 Creation Date: 11/6/26.
 Reviewed by: Jake Crawford and John Pannell.
 Documentation Author: Jake Crawford and John Pannell.
+Revisions: December 10, 2026: Jake Crawford and John Pannell added requirement 35 with OpenAI Codex assistance. 
 External Sources / Attribution: Uses standard HTML, CSS, Flask,
 and Jinja template functionality.
 Code Origin: Newly written for EECS 581 Project 3 with assistance from ChatGPT to handle the layout.
@@ -81,6 +82,10 @@ Code Origin: Newly written for EECS 581 Project 3 with assistance from ChatGPT t
         <a href="{{ url_for('site.home') }}" class="nav-link{% if active_page == 'home' %} is-active{% endif %}"{% if active_page == 'home' %} aria-current="page"{% endif %}>Home</a>
         <a href="{{ url_for('site.catalog') }}" class="nav-link{% if active_page == 'catalog' %} is-active{% endif %}"{% if active_page == 'catalog' %} aria-current="page"{% endif %}>Equipment Catalog</a>
         <a href="{{ url_for('site.about') }}" class="nav-link{% if active_page == 'about' %} is-active{% endif %}"{% if active_page == 'about' %} aria-current="page"{% endif %}>About</a>
+        {# Requirement 35: keep Help accessible across student pages. #}
+        {% if current_user and current_user.role == 'student' %}
+          <a href="{{ url_for('student.equipment_help') }}" class="nav-link{% if active_page == 'help' %} is-active{% endif %}"{% if active_page == 'help' %} aria-current="page"{% endif %}>Help</a>
+        {% endif %}
       </nav>
 
       {# Sign-in area for students and staff.

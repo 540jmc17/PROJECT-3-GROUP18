@@ -33,6 +33,9 @@ Creation Date:
     December 2, 2026.
 Revisions:
     December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
+    December 10, 2026: Added monthly reservation and usage totals for
+    Requirements 31 and 34 implemented by Jake Crawford and John Pannell with 
+    OpenAI Codex assistance.
 Documentation Attribution:
     Nathanael Getahun and Zema Samuel, with assistance from Claude (Anthropic).
 External Sources / AI Attribution:
@@ -51,11 +54,14 @@ Errors:
     Database errors propagate to the caller.
 """
 
+from calendar import monthrange
+from datetime import date, datetime, time, timedelta, timezone
+
 from flask import current_app
 
 from ..db import transaction
 from .loan_management import OVERDUE_LOAN_FILTER
-from .reservation_management import reservation_today
+from .reservation_management import CAMPUS_TIMEZONE, reservation_today
 
 
 # ---------------------------------------------------------------------------
@@ -108,3 +114,38 @@ def get_dashboard_totals(*, today=None):
 
     totals["as_of"] = as_of
     return totals
+
+
+# Requirements 31 and 34: Count saved activity in the selected campus month.
+MONTHLY_ACTIVITY = """
+    SELECT
+        (SELECT COUNT(*) FROM reservations
+         WHERE julianday(created_at) >= julianday(:starts_at)
+           AND (:ends_at IS NULL OR julianday(created_at) < julianday(:ends_at))
+        ) AS reservations_created,
+        (SELECT COUNT(*) FROM loans
+         WHERE checkout_date BETWEEN :first_day AND :last_day
+        ) AS checkouts,
+        (SELECT COUNT(*) FROM loans
+         WHERE actual_return_date BETWEEN :first_day AND :last_day
+        ) AS returns
+"""
+
+
+def get_monthly_activity(month):
+    """Count reservation creations, checkouts, and returns in a campus month."""
+    first_day = month.replace(day=1)
+    last_day = month.replace(day=monthrange(month.year, month.month)[1])
+    next_month = last_day + timedelta(days=1) if last_day < date.max else None
+
+    # Reservations use UTC timestamps. Loan activity is already in campus dates.
+    starts_at = datetime.combine(first_day, time.min, CAMPUS_TIMEZONE)
+    ends_at = datetime.combine(next_month, time.min, CAMPUS_TIMEZONE) if next_month else None
+    bounds = {
+        "first_day": first_day.isoformat(),
+        "last_day": last_day.isoformat(),
+        "starts_at": starts_at.astimezone(timezone.utc).isoformat(),
+        "ends_at": ends_at.astimezone(timezone.utc).isoformat() if ends_at else None,
+    }
+    with transaction(current_app.config["DATABASE"]) as connection:
+        return dict(connection.execute(MONTHLY_ACTIVITY, bounds).fetchone())

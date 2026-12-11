@@ -50,10 +50,12 @@ Revisions:
     December 6, 2026: Jake Crawford and John Pannell added Requirement 17
     (equipment repair availability) and Requirement 20 (equipment information
     editing) with OpenAI Codex assistance.
-Review Status:
-    Ahmed Gharib reviewed equipment registration; Pranav Reddy reviewed checkout.
     December 9, 2026: Zema Samuel added the Requirement 38-40 question
     routes and alerts, with Claude (Anthropic) assistance.
+    December 10, 2026: Jake Crawford and John Pannell added Requirements 31 and 34
+    for staff equipment dashboard and monthly activity with OpenAI Codex assistance.
+Review Status:
+    Ahmed Gharib reviewed equipment registration; Pranav Reddy reviewed checkout.
 Documentation Attribution:
     Pranav Reddy is credited for the original checkout documentation revision.
 External Sources / AI Attribution:
@@ -81,9 +83,11 @@ Errors:
     to Flask rather than being reported as successful actions.
 """
 
+from datetime import date
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from ..business_logic.dashboard_management import get_dashboard_totals
+from ..business_logic.dashboard_management import get_dashboard_totals, get_monthly_activity
 from ..business_logic.equipment_management import (
     EquipmentError, EquipmentNotFound, get_equipment, get_equipment_history,
     register_equipment, set_repair_status, update_equipment,
@@ -333,16 +337,28 @@ def update_damage_report_route(report_id):
 
 
 # ---------------------------------------------------------------------------
-# Requirement 24: Staff equipment dashboard
+# Requirements 24, 31, and 34: Staff equipment dashboard and monthly activity
 # ---------------------------------------------------------------------------
 
 @staff_bp.get("/staff/dashboard")
 @role_required(ROLE_STAFF)
 def dashboard():
-    """Render the equipment totals calculated from the current saved records."""
+    """Render current equipment totals and activity for the selected month."""
     # Totals are recalculated on every request, so a reload shows updates.
-    return render_template("staff_dashboard.html", active_page="staff",
-                           totals=get_dashboard_totals())
+    totals = get_dashboard_totals()
+    current_month = date.fromisoformat(totals["as_of"]).replace(day=1)
+    selected_month = request.args.get("month", current_month.isoformat()[:7])
+    error = None
+    try:
+        month = date.fromisoformat(f"{selected_month}-01")
+    except ValueError:
+        month = current_month
+        error = "Enter a valid month and year in YYYY-MM format. Showing the current month."
+
+    return render_template(
+        "staff_dashboard.html", active_page="staff", totals=totals,
+        month=month, monthly_activity=get_monthly_activity(month), month_error=error,
+    ), 400 if error else 200
 
 
 # ---------------------------------------------------------------------------

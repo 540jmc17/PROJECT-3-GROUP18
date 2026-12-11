@@ -5,7 +5,8 @@
 # Programmer: Nathanael Getahun and Zema Samuel, with code-drafting
 #             assistance from Claude (Anthropic).
 # Dates: December 2, 2026
-# Revisions: None
+# Revisions: December 8, 2026: Jake Crawford and John Pannell added monthly activity 
+# tests for Requirements 31 and 34.
 # Preconditions: conftest.py seeds two checked-out items (KU-001, KU-002)
 #                with loans due 2026-11-10.
 # Postconditions: Each test runs against its own temporary database.
@@ -119,3 +120,63 @@ def test_dashboard_is_staff_only(client):
     assert client.get(DASHBOARD).status_code == 302
     login(client, STUDENT_A)
     assert client.get(DASHBOARD).status_code == 403
+
+
+def test_month_selection_updates_reservation_and_loan_activity(client, seeded_app):
+    database = seeded_app.config["DATABASE"]
+    with transaction(database) as connection:
+        # December starts at 06:00 UTC in the KU campus timezone.
+        connection.execute("UPDATE reservations SET created_at = ? WHERE id = 1",
+                           ("2026-12-01T05:59:59.999Z",))
+        connection.execute("UPDATE reservations SET created_at = ? WHERE id = 2",
+                           ("2026-12-01T06:00:00.000Z",))
+        connection.executemany(
+            """INSERT INTO reservations
+               (user_id, equipment_id, pickup_date, return_date, status, created_at)
+               VALUES (1, 1, '2027-02-05', '2027-02-06', ?, ?)""",
+            (("cancelled", "2027-01-01T05:59:59.999Z"),
+             ("completed", "2027-01-01T06:00:00.000Z")),
+        )
+        connection.execute("UPDATE loans SET status = 'returned', "
+                           "actual_return_date = '2026-12-01' WHERE id = 1")
+        connection.execute("UPDATE loans SET checkout_date = '2026-12-31', "
+                           "due_date = '2027-02-02', status = 'returned', "
+                           "actual_return_date = '2027-01-02' WHERE id = 2")
+
+    login(client, STAFF)
+    for month, label, counts in (
+        ("2026-12", "December 2026", (2, 1, 1)),
+        ("2027-01", "January 2027", (1, 0, 1)),
+        ("2027-02", "February 2027", (0, 0, 0)),
+    ):
+        response = client.get(DASHBOARD, query_string={"month": month})
+        assert response.status_code == 200
+        page = response.get_data(as_text=True)
+        assert f'Monthly activity for {label}' in page
+        assert f'name="month" type="month" value="{month}"' in page
+        assert card_value(page, "total-equipment") == 2
+        assert (card_value(page, "monthly-reservations-created"),
+                card_value(page, "monthly-checkouts"),
+                card_value(page, "monthly-returns")) == counts
+
+    with transaction(database) as connection:
+        connection.execute(
+            """INSERT INTO reservations
+               (user_id, equipment_id, pickup_date, return_date, created_at)
+               VALUES (1, 2, '2027-02-05', '2027-02-06', '2026-12-15T16:00:00.000Z')"""
+        )
+    page = client.get(DASHBOARD, query_string={"month": "2026-12"}).get_data(as_text=True)
+    assert card_value(page, "monthly-reservations-created") == 3
+
+
+def test_dashboard_defaults_to_current_campus_month_and_handles_bad_input(client, monkeypatch):
+    monkeypatch.setattr("campusgear.business_logic.dashboard_management.reservation_today",
+                        lambda: date(2026, 12, 8))
+    login(client, STAFF)
+    assert "Monthly activity for December 2026" in client.get(DASHBOARD).get_data(as_text=True)
+
+    response = client.get(DASHBOARD, query_string={"month": "2026-13"})
+    assert response.status_code == 400
+    page = response.get_data(as_text=True)
+    assert "Enter a valid month and year" in page
+    assert "Monthly activity for December 2026" in page

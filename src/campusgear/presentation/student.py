@@ -42,6 +42,8 @@ Revisions:
     December 4, 2026: Req 23 implemented by Pranav Reddy and OpenAI Codex.
     December 9, 2026: Reqs 36 and 37 implemented by Pranav Reddy,
     with assistance from OpenAI Codex.
+    December 10, 2026: added the Requirement 35 equipment help route by Jake Crawford
+    and John Pannell with OpenAI Codex code-drafting assistance.
 Review Status:
     Zema Samuel reviewed his original branch implementation.
     December 9, 2026: Zema Samuel added the Requirement 38-40 question
@@ -142,6 +144,17 @@ def student_records(student_id):
     # Unpack the retrieved student, reservations, and loans into template values.
     return render_template("student_records.html", active_page="student",
                            user=current_user(), **data)
+
+
+# ---------------------------------------------------------------------------
+# Requirement 35: Explain equipment reservations, loans, and damage reporting
+# ---------------------------------------------------------------------------
+
+@student_bp.get("/student/help")
+@role_required(ROLE_STUDENT)
+def equipment_help():
+    """Render equipment borrowing procedures for signed-in students."""
+    return render_template("equipment_help.html", active_page="help")
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,56 @@
+{#
+Module Name: equipment_help.html
+Description: Explains equipment reservations, borrowing periods, and damage
+    reporting to signed-in students (Requirement 35).
+Inputs: The student.equipment_help route supplies the active navigation page.
+Outputs: Procedure guidance and links to the current student workflows.
+Implementation Authors:
+    Jake Crawford and John Pannell, with OpenAI Codex drafting assistance.
+Creation Date:
+    December 9, 2026.
+Revisions:
+    None.
+External Sources / AI Attribution:
+    Drafted with OpenAI Codex. Uses HTML, Jinja2, and Flask url_for().
+Code Origin:
+    Newly written for EECS 581 Project 3, Sprint 4, Requirement 35.
+Preconditions:
+    The student.equipment_help route restricts access to signed-in students
+    and supplies the active navigation page.
+Postconditions:
+    The help information and student workflow links are displayed.
+Errors:
+    Jinja2 autoescaping protects interpolated template values.
+#}
+{% extends "base.html" %}
+{% block title %}Equipment Help{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="shell">
+    <h1>Equipment Help</h1>
+  </div>
+</header>
+
+<section class="section">
+  <div class="shell narrow-copy">
+    <h2>How do I reserve equipment?</h2>
+    <ol>
+      <li>Open the <a href="{{ url_for('site.catalog') }}">Equipment Catalog</a> and select <strong>Reserve</strong> for an available item.</li>
+      <li>Choose a start date of today or later and an end date after the start date. If those dates overlap an existing reservation or loan, choose different dates or another item.</li>
+      <li>Submit the reservation and look for the confirmation. Review the dates in <a href="{{ url_for('student.student_reservations') }}">My reservations</a>.</li>
+      <li>Pick up the equipment from staff, who will record the checkout.</li>
+    </ol>
+
+    <h2 class="section-subtitle">How long can I borrow equipment?</h2>
+    <p>When staff check out an item, they set its expected return date. Return the equipment to staff by the due date shown under <a href="{{ url_for('student.active_loans') }}">Equipment due dates</a>. If you need more time, ask staff to check whether they can extend the loan.</p>
+
+    <h2 class="section-subtitle">What if equipment is damaged?</h2>
+    <p>Open <a href="{{ url_for('student.damage_reports') }}">Report damaged equipment</a>, select the item, describe what is damaged or what stopped working, and submit the report. Staff will review it. Check <strong>My damage reports</strong> on that page for the report status.</p>
+
+    <div class="hero-actions">
+      <a class="button button-primary" href="{{ url_for('site.catalog') }}">Back to catalog</a>
+      <a class="button button-secondary" href="{{ url_for('student.student_home') }}">Back to student home</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
