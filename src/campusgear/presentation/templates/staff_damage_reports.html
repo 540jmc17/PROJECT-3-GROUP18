@@ -1,0 +1,108 @@
+{#
+Module Name: staff_damage_reports.html
+Description:
+    Staff damage-report management page (Requirement 22). Lists every
+    student damage report, open reports first, and gives each one a form to
+    update its handling status and staff notes.
+Inputs:
+    reports: every damage report with student, equipment, and reviewer names.
+    statuses: status keys mapped to display labels.
+Outputs:
+    A table of reports with one update form per report, plus confirmation
+    or error messages after an update.
+Implementation Authors:
+    Nathanael Getahun and Zema Samuel, with substantial code-drafting
+    assistance from Claude (Anthropic).
+Creation Date:
+    December 2, 2026.
+Revisions:
+    None.
+External Sources / AI Attribution:
+    Drafted with Claude (Anthropic). Uses HTML, Jinja2, and Flask url_for().
+Code Origin:
+    Newly written for EECS 581 Project 3, Sprint 3, Requirement 22.
+Preconditions:
+    The staff.damage_reports route authorizes a staff account.
+Postconditions:
+    Each form posts to staff.update_damage_report_route with a CSRF token.
+Errors:
+    Jinja2 autoescaping protects interpolated values.
+#}
+{% extends "base.html" %}
+{% block title %}Damage reports{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="shell">
+    <span class="eyebrow">CampusGear / Staff</span>
+    <h1>Damage reports</h1>
+    <p>Review reports submitted by students and record how each one is being handled.</p>
+  </div>
+</section>
+<section class="section">
+  <div class="shell">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <p class="alert alert-{{ category }}" role="status">{{ message }}</p>
+      {% endfor %}
+    {% endwith %}
+
+    {% if reports %}
+      <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Report</th>
+            <th scope="col">Student</th>
+            <th scope="col">Equipment</th>
+            <th scope="col">Description</th>
+            <th scope="col">Manage</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for report in reports %}
+            <tr>
+              <td>
+                #{{ report.id }}<br>
+                <time datetime="{{ report.created_at }}">{{ report.submitted_on }}</time><br>
+                <span class="status-badge report-{{ report.status }}">{{ statuses.get(report.status, report.status) }}</span>
+              </td>
+              <td>{{ report.student_name }}<br><small>{{ report.student_email }}</small></td>
+              <td>{{ report.equipment_name }}<br><small>{{ report.asset_id }}</small></td>
+              <td>{{ report.description }}</td>
+              <td>
+                <form class="report-form" method="post" action="{{ url_for('staff.update_damage_report_route', report_id=report.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <div class="form-field">
+                    <label for="status-{{ report.id }}">Status</label>
+                    <select id="status-{{ report.id }}" name="status">
+                      {% for key, label in statuses.items() %}
+                        <option value="{{ key }}" {% if report.status == key %}selected{% endif %}>{{ label }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label for="notes-{{ report.id }}">Staff notes</label>
+                    <textarea id="notes-{{ report.id }}" name="staff_notes" maxlength="1000">{{ report.staff_notes }}</textarea>
+                  </div>
+                  {% if report.reviewer_name %}
+                    <p class="report-meta">Last updated by {{ report.reviewer_name }} on {{ report.updated_on }}.</p>
+                  {% endif %}
+                  <button class="button button-small button-primary" type="submit">Save</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    {% else %}
+      <div class="empty-state" role="status">
+        <span class="empty-icon" aria-hidden="true">CG</span>
+        <h2>No damage reports</h2>
+        <p>Students have not reported any damaged equipment.</p>
+      </div>
+    {% endif %}
+    <a class="button button-secondary" href="{{ url_for('staff.staff_home') }}">Back to staff home</a>
+  </div>
+</section>
+{% endblock %}

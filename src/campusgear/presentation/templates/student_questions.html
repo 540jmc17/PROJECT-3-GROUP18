@@ -1,0 +1,82 @@
+{#
+Module Name: student_questions.html
+Description:
+    Student question page (Requirement 38). Lets the signed-in student send a
+    question to staff and lists that student's own questions with any staff
+    response (Requirement 39).
+Inputs:
+    questions: the signed-in student's questions only.
+    form: submitted values to redisplay after an error.
+    error: a validation message, or None.
+Outputs:
+    A question form, a confirmation or error message, and a list of the
+    student's questions with staff responses.
+Implementation Authors:
+    Zema Samuel, with code-drafting assistance from Claude (Anthropic).
+Creation Date:
+    December 9, 2026.
+Revisions:
+    None.
+External Sources / AI Attribution:
+    Drafted with Claude (Anthropic). Uses HTML, Jinja2, and Flask url_for().
+Code Origin:
+    Newly written for EECS 581 Project 3, Sprint 4, Requirements 38-40.
+Preconditions:
+    The student.questions route authorizes a student account.
+Postconditions:
+    The form posts to the same route with a CSRF token.
+Errors:
+    Jinja2 autoescaping protects interpolated values.
+#}
+{% extends "base.html" %}
+{% block title %}Ask staff a question{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="shell">
+    <span class="eyebrow">CampusGear / Student</span>
+    <h1>Ask staff a question</h1>
+    <p>Send a question to the CampusGear staff. Their response will appear below.</p>
+  </div>
+</section>
+<section class="section">
+  <div class="shell">
+    <div class="auth-card checkout-card">
+      {% if error %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endif %}
+      {% for message in get_flashed_messages(category_filter=['success']) %}
+        <p class="alert alert-success" role="status">{{ message }}</p>
+      {% endfor %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-field">
+          <label for="subject">Subject</label>
+          <input id="subject" name="subject" type="text" maxlength="100" required value="{{ form.get('subject', '') }}">
+        </div>
+        <div class="form-field">
+          <label for="body">Your question</label>
+          <textarea id="body" name="body" maxlength="1000" required>{{ form.get('body', '') }}</textarea>
+        </div>
+        <button class="button button-primary" type="submit">Send question</button>
+      </form>
+    </div>
+
+    <h2 class="section-subtitle">My questions</h2>
+    {# The route passes only questions asked by the signed-in student. #}
+    {% if questions %}
+      {% for question in questions %}
+        <article class="auth-card checkout-card" id="question-{{ question.id }}">
+          <h3>{{ question.subject }}</h3>
+          <p><time datetime="{{ question.created_at }}">Asked {{ question.asked_on }}</time>
+            <span class="status-badge {{ 'report-resolved' if question.response else 'report-submitted' }}">{{ 'Answered' if question.response else 'Waiting for staff' }}</span></p>
+          <p>{{ question.body }}</p>
+          {% if question.response %}
+            <p class="alert alert-info"><strong>Staff response ({{ question.answered_on }}):</strong> {{ question.response }}</p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    {% else %}
+      <p>You have not asked any questions.</p>
+    {% endif %}
+    <a class="button button-secondary" href="{{ url_for('student.student_home') }}">Back to student home</a>
+  </div>
+</section>
+{% endblock %}
