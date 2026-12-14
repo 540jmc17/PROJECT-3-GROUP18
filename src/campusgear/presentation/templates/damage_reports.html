@@ -1,0 +1,101 @@
+{#
+Module Name: damage_reports.html
+Description:
+    Student damage-report page (Requirement 22). Lets the signed-in student
+    select an equipment item, describe the damage, and submit a report, then
+    lists that student's own reports with their handling status.
+Inputs:
+    items: equipment choices (id, name, asset_id).
+    reports: the signed-in student's reports only.
+    statuses: status keys mapped to display labels.
+    form: submitted values (or ?equipment_id= to preselect an item).
+    error: a validation message, or None.
+Outputs:
+    A report form, a confirmation or error message, and a table of the
+    student's reports. Staff notes are never displayed here.
+Implementation Authors:
+    Nathanael Getahun and Zema Samuel, with substantial code-drafting
+    assistance from Claude (Anthropic).
+Creation Date:
+    December 2, 2026.
+Revisions:
+    None.
+External Sources / AI Attribution:
+    Drafted with Claude (Anthropic). Uses HTML, Jinja2, and Flask url_for().
+Code Origin:
+    Newly written for EECS 581 Project 3, Sprint 3, Requirement 22.
+Preconditions:
+    The student.damage_reports route authorizes a student account.
+Postconditions:
+    The form posts to the same route with a CSRF token.
+Errors:
+    Jinja2 autoescaping protects interpolated values.
+#}
+{% extends "base.html" %}
+{% block title %}Report damaged equipment{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="shell">
+    <span class="eyebrow">CampusGear / Student</span>
+    <h1>Report damaged equipment</h1>
+    <p>Tell staff about damage or a problem with an item so they can decide what to do.</p>
+  </div>
+</section>
+<section class="section">
+  <div class="shell">
+    <div class="auth-card checkout-card">
+      {% if error %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endif %}
+      {% for message in get_flashed_messages(category_filter=['success']) %}
+        <p class="alert alert-success" role="status">{{ message }}</p>
+      {% endfor %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-field">
+          <label for="equipment">Equipment item</label>
+          <select id="equipment" name="equipment_id" required>
+            <option value="">{{ 'Select an item' if items else 'No equipment registered' }}</option>
+            {% for item in items %}
+              <option value="{{ item.id }}" {% if form.get('equipment_id') == item.id|string %}selected{% endif %}>{{ item.name }} ({{ item.asset_id }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="description">What is damaged or not working?</label>
+          <textarea id="description" name="description" maxlength="1000" required>{{ form.get('description', '') }}</textarea>
+        </div>
+        <button class="button button-primary" type="submit" {% if not items %}disabled{% endif %}>Submit report</button>
+      </form>
+    </div>
+
+    <h2 class="section-subtitle">My damage reports</h2>
+    {# The route passes only reports submitted by the signed-in student. #}
+    {% if reports %}
+      <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Submitted</th>
+            <th scope="col">Equipment</th>
+            <th scope="col">Description</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for report in reports %}
+            <tr>
+              <td><time datetime="{{ report.created_at }}">{{ report.submitted_on }}</time></td>
+              <td>{{ report.equipment_name }} ({{ report.asset_id }})</td>
+              <td>{{ report.description }}</td>
+              <td><span class="status-badge report-{{ report.status }}">{{ statuses.get(report.status, report.status) }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    {% else %}
+      <p>You have not submitted any damage reports.</p>
+    {% endif %}
+    <a class="button button-secondary" href="{{ url_for('student.student_home') }}">Back to student home</a>
+  </div>
+</section>
+{% endblock %}

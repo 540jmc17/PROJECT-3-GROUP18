@@ -1,0 +1,59 @@
+{#
+Module Name: edit_equipment.html
+Description: Staff form for editing name, category, description and condition
+    (Requirement 20). Asset identity and repair availability are separate.
+Inputs: item, form (saved/submitted values), error, csrf_token().
+Outputs: CSRF-protected POST to staff.edit_equipment.
+Implementation authors: Jake Crawford and John Pannell with substantial assistance from OpenAI Codex.
+Creation Date: December 6, 2026
+Reviewed by: Jake Crawford and John Pannell
+External Sources / Attribution: Uses standard HTML and Jinja.
+Code Origin: Newly written for EECS 581 Project 3, Requirement 20.
+#}
+{% extends "base.html" %}
+{% block title %}Edit Equipment{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="shell">
+    <span class="eyebrow">CampusGear / Staff</span>
+    <h1>Edit Equipment</h1>
+    <p>{{ item.name }} &middot; Asset ID: {{ item.asset_id }}</p>
+  </div>
+</section>
+<section class="section">
+  <div class="shell">
+    <div class="auth-card wide-card">
+      {% if error %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endif %}
+      <form method="post" action="{{ url_for('staff.edit_equipment', equipment_id=item.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-field">
+          <label for="name">Equipment name</label>
+          <input id="name" name="name" required maxlength="200" value="{{ form.get('name', '') }}">
+        </div>
+        <div class="form-field">
+          <label for="category">Category</label>
+          <input id="category" name="category" required maxlength="200" value="{{ form.get('category', '') }}">
+        </div>
+        <div class="form-field">
+          <label for="description">Description</label>
+          <textarea id="description" name="description" required>{{ form.get('description', '') }}</textarea>
+        </div>
+        <div class="form-field">
+          <label for="condition">Condition</label>
+          <input id="condition" name="condition" required maxlength="200" list="condition-options"
+                 value="{{ form.get('condition', '') }}" aria-describedby="condition-help">
+          <datalist id="condition-options">
+            <option value="good">Good</option>
+            <option value="damaged">Damaged</option>
+            <option value="needs_repair">Needs repair</option>
+          </datalist>
+          <p id="condition-help">Describe the current condition. Changing condition does not change
+            availability; manage repair availability on the equipment details page.</p>
+        </div>
+        <button type="submit" class="button button-primary">Save changes</button>
+        <a class="button button-secondary" href="{{ url_for('site.equipment_details', equipment_id=item.id) }}">Cancel</a>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}
